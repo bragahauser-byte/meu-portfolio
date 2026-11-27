@@ -1,0 +1,147 @@
+// ── Sound effects for the game cases ─────────────────────────────────────────
+// Synthesised with Web Audio (no files to download): short, quiet and dry.
+//  · swoosh — a case sliding past: band-passed air that sweeps up and away,
+//             panned in the direction of travel.
+//  · open   — the snap-fit letting go: a muffled tick, then a sharper clack
+//             with a little plastic ring, and the hollow thump of the shell.
+//  · close  — one firm clack.
+//  · disc   — the disc lifting off the hub: a soft click and a short whirr.
+// The AudioContext only starts after a real gesture (browser rule), so the
+// first sound of a visit is never forced.
+
+let ctx: AudioContext | null = null
+let master: GainNode | null = null
+let noise: AudioBuffer | null = null
+let muted = false
+
+function audio() {
+  if (ctx) return ctx
+  const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!AC) return null
+  ctx = new AC()
+  master = ctx.createGain()
+  master.gain.value = 0.9
+  master.connect(ctx.destination)
+  const len = ctx.sampleRate
+  noise = ctx.createBuffer(1, len, ctx.sampleRate)
+  const d = noise.getChannelData(0)
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
+  return ctx
+}
+
+export function unlockSfx() {
+  const c = audio()
+  if (c && c.state === "suspended") void c.resume()
+}
+
+export function setSfxMuted(m: boolean) {
+  muted = m
+}
+
+function ready() {
+  if (muted) return null
+  const c = audio()
+  if (!c || c.state !== "running" || !master || !noise) return null
+  return c
+}
+
+// a burst of filtered noise with a fast attack and exponential decay
+function burst(c: AudioContext, at: number, o: { freq: number; q: number; dur: number; gain: number; type?: BiquadFilterType; pan?: number }) {
+  const src = c.createBufferSource()
+  src.buffer = noise
+  src.playbackRate.value = 0.8 + Math.random() * 0.4
+  const f = c.createBiquadFilter()
+  f.type = o.type ?? "bandpass"
+  f.frequency.value = o.freq
+  f.Q.value = o.q
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(o.gain, at + 0.002)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + o.dur)
+  const p = c.createStereoPanner()
+  p.pan.value = o.pan ?? 0
+  src.connect(f).connect(g).connect(p).connect(master!)
+  src.start(at, Math.random() * 0.5)
+  src.stop(at + o.dur + 0.02)
+}
+
+// a short damped ping: the ring of hard plastic
+function ping(c: AudioContext, at: number, freq: number, gain: number, dur: number) {
+  const o = c.createOscillator()
+  o.type = "triangle"
+  o.frequency.setValueAtTime(freq, at)
+  o.frequency.exponentialRampToValueAtTime(freq * 0.92, at + dur)
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(gain, at + 0.002)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  o.connect(g).connect(master!)
+  o.start(at)
+  o.stop(at + dur + 0.02)
+}
+
+export function swoosh(dir = 1) {
+  const c = ready()
+  if (!c) return
+  const at = c.currentTime + 0.01
+  const dur = 0.5
+  const src = c.createBufferSource()
+  src.buffer = noise
+  const f = c.createBiquadFilter()
+  f.type = "bandpass"
+  f.Q.value = 0.9
+  f.frequency.setValueAtTime(320, at)
+  f.frequency.exponentialRampToValueAtTime(1500, at + dur * 0.45)
+  f.frequency.exponentialRampToValueAtTime(700, at + dur)
+  const lp = c.createBiquadFilter()
+  lp.type = "lowpass"
+  lp.frequency.value = 3200
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(0.11, at + dur * 0.4)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  const p = c.createStereoPanner()
+  p.pan.setValueAtTime(-0.35 * dir, at)
+  p.pan.linearRampToValueAtTime(0.35 * dir, at + dur)
+  src.connect(f).connect(lp).connect(g).connect(p).connect(master!)
+  src.start(at, Math.random() * 0.4)
+  src.stop(at + dur + 0.05)
+}
+
+export function snapOpen() {
+  const c = ready()
+  if (!c) return
+  const at = c.currentTime + 0.005
+  burst(c, at, { freq: 1800, q: 1.4, dur: 0.03, gain: 0.08 })
+  burst(c, at + 0.055, { freq: 3200, q: 2.2, dur: 0.045, gain: 0.32 })
+  ping(c, at + 0.055, 2350, 0.035, 0.09)
+  burst(c, at + 0.06, { freq: 240, q: 0.8, dur: 0.12, gain: 0.22, type: "lowpass" })
+}
+
+export function snapClose() {
+  const c = ready()
+  if (!c) return
+  const at = c.currentTime + 0.005
+  burst(c, at, { freq: 2600, q: 1.8, dur: 0.05, gain: 0.3 })
+  ping(c, at, 1900, 0.03, 0.08)
+  burst(c, at + 0.004, { freq: 200, q: 0.7, dur: 0.16, gain: 0.3, type: "lowpass" })
+}
+
+export function discLift() {
+  const c = ready()
+  if (!c) return
+  const at = c.currentTime + 0.005
+  burst(c, at, { freq: 4200, q: 3, dur: 0.025, gain: 0.12 })
+  // the whirr: a low tone gliding up as the disc starts turning
+  const o = c.createOscillator()
+  o.type = "sine"
+  o.frequency.setValueAtTime(70, at + 0.05)
+  o.frequency.exponentialRampToValueAtTime(160, at + 0.7)
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, at + 0.05)
+  g.gain.exponentialRampToValueAtTime(0.03, at + 0.25)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.8)
+  o.connect(g).connect(master!)
+  o.start(at + 0.05)
+  o.stop(at + 0.85)
+}

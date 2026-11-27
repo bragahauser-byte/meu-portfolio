@@ -4,13 +4,11 @@ import Carousel3D from "./Carousel3D"
 import { aboutParagraphs, categoryLabel, favorites } from "./data"
 import type { Category } from "./data"
 import { useTrack } from "./useTrack"
+import { setSfxMuted, swoosh, unlockSfx } from "./games/sfx"
 import "./about.css"
 
-// The 3D case viewer (and three.js with it) only loads when a case is opened.
-const GameViewer = lazy(() => import("./games/GameViewer"))
-const preloadViewer = () => {
-  void import("./games/GameViewer").then((m) => m.loadSceneModule())
-}
+// The games stage (and three.js with it) only loads on the Games page.
+const GamesStage = lazy(() => import("./games/GamesStage"))
 
 export type AboutView = "about" | Category
 
@@ -66,10 +64,13 @@ function DotCursor() {
       el.dataset.link = String(over)
     }
     const leave = () => (el.style.opacity = "0")
+    const stage = (e: Event) => (el.dataset.link = String((e as CustomEvent<boolean>).detail))
+    window.addEventListener("stage-hover", stage)
     window.addEventListener("pointermove", move)
     document.documentElement.addEventListener("pointerleave", leave)
     return () => {
       window.removeEventListener("pointermove", move)
+      window.removeEventListener("stage-hover", stage)
       document.documentElement.removeEventListener("pointerleave", leave)
     }
   }, [])
@@ -289,7 +290,10 @@ function AboutBody() {
   )
 }
 
-// ── Favorites scene: 3D carousel + credits (+ sound for albums) ─────────────
+// ── Favorites scene: looping carousel + credits (+ sound) ───────────────────
+// Albums, Screen and Books: the CSS 3D carousel. Games: the WebGL stage with
+// real cases (three.js loads only here). No on-screen hints: the cursor
+// changes over anything that reacts, and that is enough.
 function FavoritesScene({
   kind,
   anchor,
@@ -301,87 +305,63 @@ function FavoritesScene({
 }) {
   const items = favorites[kind]
   const [active, setActive] = useState(0)
-  const [touched, setTouched] = useState(false)
+  const [musicIdx, setMusicIdx] = useState<number | null>(null)
   const item = items[active]
-  const track = kind === "albums" ? item.track ?? null : null
+  const isGames = kind === "games"
+  const [webgl] = useState(() => isGames && hasWebGL())
+  const track = kind === "albums" ? item.track ?? null : isGames && musicIdx !== null ? items[musicIdx].game?.ost ?? null : null
   const { playing, muted, toggle } = useTrack(track?.src ?? null)
 
-  const isGames = kind === "games"
-  const [viewing, setViewing] = useState<number | null>(null)
-  const [hidden, setHidden] = useState<number | null>(null)
-  // shelf hints: browse, then open; gone once a case has been opened
-  const [opened, setOpened] = useState(() => {
-    try {
-      return sessionStorage.getItem("games:opened") === "1"
-    } catch {
-      return false
-    }
-  })
-  const touchUI = useMedia("(hover: none)")
+  useEffect(() => setSfxMuted(muted), [muted])
 
-  const onActiveChange = useCallback((i: number) => setActive(i), [])
-  const onActivate = useCallback(
+  // the same soft swoosh as the game cases, once per item that goes by
+  const lastSwoosh = useRef(0)
+  const onActiveChange = useCallback(
     (i: number) => {
-      if (kind === "albums") toggle()
-      if (kind === "games") {
-        setViewing(i)
-        setOpened(true)
-        try {
-          sessionStorage.setItem("games:opened", "1")
-        } catch {
-          /* private mode */
+      setActive((prev) => {
+        if (prev !== i && !isGames) {
+          const now = performance.now()
+          if (now - lastSwoosh.current > 110) {
+            lastSwoosh.current = now
+            swoosh(i > prev ? 1 : -1)
+          }
         }
-      }
+        return i
+      })
     },
-    [kind, toggle],
+    [isGames],
   )
-
-  // Games: warm the cache for the case in front (insert scan + discs) and,
-  // after the first interaction, three.js itself — so opening is instant.
-  useEffect(() => {
-    if (!isGames) return
-    const g = items[active]?.game
-    if (!g) return
-    const t = window.setTimeout(() => {
-      for (const src of [g.wrap, ...g.discs]) {
-        const img = new Image()
-        img.decoding = "async"
-        img.src = src
-      }
-      if (touched) preloadViewer()
-    }, 450)
-    return () => window.clearTimeout(t)
-  }, [isGames, items, active, touched])
-
-  const originRect = useCallback(() => {
-    if (viewing === null) return null
-    const el = document.querySelector<HTMLElement>(`.c3d-games .c3d-item[data-idx="${viewing}"] .gbox-front`)
-    return el?.getBoundingClientRect() ?? null
-  }, [viewing])
+  const onActivate = useCallback(() => {
+    if (kind === "albums") toggle()
+  }, [kind, toggle])
 
   useEffect(() => {
-    const on = () => setTouched(true)
-    window.addEventListener("wheel", on, { once: true })
-    window.addEventListener("pointerdown", on, { once: true })
+    const on = () => unlockSfx()
+    window.addEventListener("pointerdown", on)
+    window.addEventListener("keydown", on)
     return () => {
-      window.removeEventListener("wheel", on)
       window.removeEventListener("pointerdown", on)
+      window.removeEventListener("keydown", on)
     }
   }, [])
 
   return (
     <>
-      <Carousel3D
-        kind={kind}
-        items={items}
-        anchor={anchor}
-        playing={playing}
-        reducedMotion={reducedMotion}
-        onActiveChange={onActiveChange}
-        onActivate={onActivate}
-        paused={viewing !== null}
-        hiddenIndex={hidden}
-      />
+      {webgl ? (
+        <Suspense fallback={null}>
+          <GamesStage items={items} anchor={anchor} reducedMotion={reducedMotion} onActive={onActiveChange} onMusic={setMusicIdx} />
+        </Suspense>
+      ) : (
+        <Carousel3D
+          kind={kind}
+          items={items}
+          anchor={anchor}
+          playing={playing}
+          reducedMotion={reducedMotion}
+          onActiveChange={onActiveChange}
+          onActivate={onActivate}
+        />
+      )}
 
       <div className="about-bottom about-type">
         <p className="about-credit m-0" data-anim="true" key={item.slug} aria-live="polite">
@@ -409,41 +389,18 @@ function FavoritesScene({
           </div>
         )}
       </div>
-
-      {!track && !isGames && !touched && (
-        <p className="about-hint about-type m-0" aria-hidden="true">
-          Scroll
-        </p>
-      )}
-      {isGames && !opened && (
-        <p className="about-hint games-hint about-type m-0" aria-hidden="true" data-quiet={viewing !== null}>
-          {!touched && (
-            <>
-              <span className="games-hint-icon" data-kind="scroll" />
-              <span>{touchUI ? "Swipe to browse" : "Scroll to browse"}</span>
-              <span className="games-hint-sep" />
-            </>
-          )}
-          <span className="games-hint-icon" data-kind="tap" />
-          <span>{touchUI ? "Tap a case to open it" : "Click a case to open it"}</span>
-        </p>
-      )}
-
-      {isGames && viewing !== null && (
-        <Suspense fallback={null}>
-          <GameViewer
-            item={items[viewing]}
-            origin={originRect}
-            reducedMotion={reducedMotion}
-            onLift={() => setHidden(viewing)}
-            onLand={() => setHidden(null)}
-            onClosed={() => {
-              setHidden(null)
-              setViewing(null)
-            }}
-          />
-        </Suspense>
-      )}
     </>
   )
+}
+
+function hasWebGL() {
+  try {
+    const c = document.createElement("canvas")
+    const gl = c.getContext("webgl2")
+    if (!gl) return false
+    gl.getExtension("WEBGL_lose_context")?.loseContext()
+    return true
+  } catch {
+    return false
+  }
 }

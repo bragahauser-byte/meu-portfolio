@@ -2,6 +2,7 @@ import * as THREE from "three"
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
 import { cases, discs, DISC_R, HOLE_R, SPINE_U0, SPINE_U1 } from "./platforms"
 import type { CaseSpec, DiscSpec, EdgeSpec, PlatformId } from "./platforms"
+import type { Wear } from "./wear"
 
 // ── Models ───────────────────────────────────────────────────────────────────
 // Everything is built in millimetres, from primitives, so one set of builders
@@ -417,7 +418,16 @@ export function disposeSleeveTexture() {
   filmTex = null
 }
 
-function materials(spec: CaseSpec, wrap: THREE.Texture): Mats {
+// Wear textures are sized for millimetre UVs (extruded parts use their mm
+// coordinates as UVs), so a clone repeats once every ~140 mm.
+const mm = (t: THREE.Texture, size = 140) => {
+  const c = t.clone()
+  c.repeat.set(1 / size, 1 / size)
+  c.needsUpdate = true
+  return c
+}
+
+function materials(spec: CaseSpec, wrap: THREE.Texture, wear?: Wear): Mats {
   const translucent = spec.opacity < 1
   const shell = new THREE.MeshPhysicalMaterial({
     color: srgb(spec.plastic),
@@ -429,6 +439,16 @@ function materials(spec: CaseSpec, wrap: THREE.Texture): Mats {
     opacity: translucent ? Math.min(0.85, spec.opacity + 0.18) : 1,
     side: THREE.DoubleSide,
   })
+  if (wear) {
+    // handled plastic: smudges and hairlines in the colour, rougher scratch
+    // strokes, and the fine moulded stipple of Amaray cases
+    shell.map = mm(wear.grime)
+    shell.roughnessMap = mm(wear.scuffs, 220)
+    shell.clearcoatRoughnessMap = shell.roughnessMap
+    shell.bumpMap = mm(wear.pebble, 60)
+    shell.bumpScale = translucent ? 0.25 : 0.6
+    shell.color.multiplyScalar(1.06)
+  }
   const panel = new THREE.MeshPhysicalMaterial({
     color: srgb(spec.inner),
     roughness: translucent ? 0.3 : 0.62,
@@ -436,6 +456,12 @@ function materials(spec: CaseSpec, wrap: THREE.Texture): Mats {
     clearcoat: translucent ? 0.35 : 0.08,
     clearcoatRoughness: 0.25,
   })
+  if (wear) {
+    panel.map = mm(wear.grime, 180)
+    panel.roughnessMap = mm(wear.scuffs, 260)
+    panel.bumpMap = mm(wear.pebble, 60)
+    panel.bumpScale = 0.4
+  }
   const lift = (c: number[]) => c.map((v) => Math.min(1, v)) as [number, number, number]
   const detail = new THREE.MeshPhysicalMaterial({
     color: srgb(translucent ? lift(spec.plastic.map((c) => c * 0.85 + 0.04)) : lift(spec.inner.map((c) => c * 1.25))),
@@ -447,6 +473,11 @@ function materials(spec: CaseSpec, wrap: THREE.Texture): Mats {
   })
   // B. paper: matte print
   const insert = new THREE.MeshStandardMaterial({ map: wrap, roughness: 0.86, metalness: 0 })
+  if (wear) {
+    // years in a drawer: soft dents and a few folds in the paper
+    insert.normalMap = wear.creases
+    insert.normalScale.set(0.22, 0.22)
+  }
   // C. clear sleeve: reflections only
   const wave = sleeveTexture()
   const film = new THREE.MeshPhysicalMaterial({
@@ -463,6 +494,15 @@ function materials(spec: CaseSpec, wrap: THREE.Texture): Mats {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   })
+  if (wear) {
+    // the sleeve carries the most scratches: faint hairlines that are always
+    // there, plus duller rubbed patches in the roughness
+    film.emissive.set(0xffffff)
+    film.emissiveMap = wear.sleeve
+    film.emissiveIntensity = 0.06
+    film.roughnessMap = wear.sleeve
+    film.roughness = 0.3
+  }
   const paperBack = new THREE.MeshStandardMaterial({ color: srgb(spec.inner), roughness: 0.8 })
   return { shell, panel, detail, insert, film, paperBack }
 }
@@ -557,11 +597,11 @@ function coverLayers(w: number, h: number, u0: number, u1: number, M: Mats, gap:
   return g
 }
 
-export function buildCase(platform: PlatformId, wrap: THREE.Texture, labels: (THREE.Texture | null)[], keyDir: THREE.Vector3): CaseRig {
+export function buildCase(platform: PlatformId, wrap: THREE.Texture, labels: (THREE.Texture | null)[], keyDir: THREE.Vector3, wear?: Wear): CaseRig {
   const spec = cases[platform]
   const dspec = discs[platform]
   const e = spec.edge
-  const M = materials(spec, wrap)
+  const M = materials(spec, wrap, wear)
   const { h: H, d: D } = spec
   const t = spec.wall
   const W = spec.w - t // each half, the spine takes up the rest
