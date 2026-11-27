@@ -755,3 +755,9 @@
    credits row, at the right, instead of over the cases */
 @media (max-width: 899px) and (max-height: 560px) and (orientation: landscape) {
 }
+
+/* Favorites carousel: neighbours out of focus (blur on each flat face, so the
+   boxes stay 3D), the same depth of field as the WebGL games stage */
+.c3d-item[data-far="true"] .face { filter: blur(var(--blur, 0px)); }
+.c3d-stage, .c3d-stage:active, .c3d-item { cursor: default; }
+.c3d-item[data-hover="true"] { cursor: pointer; }

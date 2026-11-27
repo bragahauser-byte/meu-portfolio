@@ -1,159 +1,69 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import type { CSSProperties } from "react"
+import type { CSSProperties, RefObject } from "react"
 import type { Category, Favorite } from "./data"
 import { cases, SPINE_U0, SPINE_U1 } from "./games/platforms"
 
-// ── Looping 3D carousel ──────────────────────────────────────────────────────
-// Pure CSS 3D (no WebGL): every item is a small box of transformed faces that
-// lives in one shared preserve-3d world, so the browser depth-sorts records,
-// discs and books against each other for free.
-//
-// Motion model: `target` is where the visitor asked to go (wheel / drag /
-// keys / click), `pos` chases it with a frame-rate independent exponential
-// ease, and a short pause after the last input snaps `target` to the nearest
-// item. Positions are taken modulo N, so the line of items never ends.
-// The per-frame work writes transforms straight to the DOM — React only
-// re-renders when the active item changes.
+// ── Looping 3D carousel (Albums, Screen, Books; Games without WebGL) ────────
+// Pure CSS 3D, laid out and animated exactly like the WebGL games stage so
+// the four Favorites pages feel like one piece:
+//  · the item in front stands with its left edge on the Experience column
+//    (`anchor`), centred in the band between the header and the credits;
+//  · its neighbours peek in from the screen edges, turned towards it, pushed
+//    back, faded and out of focus;
+//  · one wheel gesture / arrow key / swipe / click on a neighbour moves one
+//    item, eased over 0.85 s (cubic in-out), and the line never ends;
+//  · at rest everything floats: a slow bob and sway, out of phase per item.
+// The perspective matches the stage's camera (24° vertical field of view,
+// centred), so depth and turns read the same as the real cases.
 
-type Placement = {
-  x: number
-  y: number
-  z: number
-  rx: number
-  ry: number
-  rz: number
-  o: number // opacity 0–1 (applied on faces: opacity on a preserve-3d node would flatten it)
-}
-
-type Layout = {
-  unit: (vw: number, vh: number) => number
-  // half the on-screen width of the active item: the world origin sits this
-  // far to the right of the anchor, so the item's left edge meets the column
-  half: (u: number) => number
-  place: (rel: number, a: number, u: number) => Placement
-  top: number // world origin, % of the stage height
-  perspective: number
-  intro: number // how far (in items) the row sweeps on entrance
-}
+const FOV = 24
+const STEP_S = 0.85
+const BOOK_RATIO = 670 / 966
+const CASE_RATIO = 135 / 190
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const smooth = (e0: number, e1: number, x: number) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1)
   return t * t * (3 - 2 * t)
 }
-// 1 inside [lo, hi], easing to 0 over `f` items outside it
-const band = (rel: number, lo: number, hi: number, f: number) =>
-  smooth(lo - f, lo, rel) * (1 - smooth(hi, hi + f, rel))
+const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
-// Horizontal rows. The active item faces the camera at x=0; the next one
-// takes a wide step and turns into the row, the rest stack tighter behind it.
-// f: 0→1 over the first step, g: items beyond it. Leaving items slide left
-// and fade before they cross into the first column.
-const step = (rel: number) => ({ f: clamp(rel, 0, 1), g: Math.max(rel - 1, 0) })
-const BOOK_RATIO = 670 / 966
-// Game cases: the unit is the height of a DVD case (190 mm); Blu-ray cases
-// (170 mm) stand on the same shelf, so they are visibly shorter.
-const CASE_RATIO = 135 / 190
-const mobile = (vw: number) => vw < 768
-
-const layouts: Record<Category, Layout> = {
-  // Sleeves in a row; the active record slides out of its sleeve to the right.
-  albums: {
-    unit: (vw, vh) => (mobile(vw) ? Math.min(vw * 0.56, vh * 0.3) : Math.min(vh * 0.44, vw * (vw < 1024 ? 0.38 : 0.25))),
-    half: (u) => u / 2,
-    top: 55,
-    perspective: 1800,
-    intro: 6,
-    place: (rel, a, u) => {
-      const { f, g } = step(rel)
-      return {
-        x: rel < 0 ? rel * u * 1.1 : u * 1.2 * f + u * 0.42 * g,
-        y: 0,
-        z: rel < 0 ? 0 : -u * 0.42 * f - u * 0.1 * g,
-        rx: 0,
-        ry: rel < 0 ? 0 : -38 * f,
-        rz: 0,
-        o: band(rel, -0.35, 5.6, 0.6),
-      }
-    },
-  },
-  // Discs in a row, tilted back like plates on a table; the active one lifts
-  // up towards the camera.
-  films: {
-    unit: (vw, vh) => (mobile(vw) ? Math.min(vw * 0.64, vh * 0.34) : Math.min(vh * 0.5, vw * (vw < 1024 ? 0.44 : 0.28))),
-    half: (u) => u / 2,
-    top: 54,
-    perspective: 1600,
-    intro: 4,
-    place: (rel, a, u) => {
-      const { f, g } = step(rel)
-      return {
-        x: rel < 0 ? rel * u * 1.0 : u * 0.98 * f + u * 0.5 * g,
-        y: -a * u * 0.02,
-        z: rel < 0 ? 0 : -u * 0.3 * f - u * 0.1 * g,
-        rx: 56 - a * 24,
-        ry: 0,
-        rz: -6 + a * 4,
-        o: band(rel, -0.35, 4.8, 0.6),
-      }
-    },
-  },
-  // Books on a shelf: the active one faces you, the rest turn to show spines.
-  books: {
-    unit: (vw, vh) => (mobile(vw) ? Math.min(vw * 0.66, vh * 0.38) : Math.min(vh * 0.54, vw * (vw < 1024 ? 0.5 : 0.3))),
-    half: (u) => (u * BOOK_RATIO) / 2,
-    top: 55,
-    perspective: 1800,
-    intro: 5,
-    place: (rel, a, u) => {
-      const { f, g } = step(rel)
-      const w = u * BOOK_RATIO
-      return {
-        x: rel < 0 ? rel * w * 1.2 : w * 1.16 * f + w * 0.42 * g,
-        y: -a * u * 0.015,
-        z: rel < 0 ? 0 : -w * 0.32 * f - w * 0.06 * g,
-        rx: 2,
-        ry: rel < 0 ? 6 : 6 + 44 * f,
-        rz: 0,
-        o: band(rel, -0.35, 5.6, 0.6),
-      }
-    },
-  },
-  // Game cases on a shelf: the active one faces you, the rest turn to show
-  // their spines, like a row of cases seen from the side.
-  games: {
-    unit: (vw, vh) => (mobile(vw) ? Math.min(vw * 0.78, vh * 0.44) : Math.min(vh * 0.56, vw * (vw < 1024 ? 0.5 : 0.3))),
-    half: (u) => (u * CASE_RATIO) / 2,
-    top: 54,
-    perspective: 1900,
-    intro: 5,
-    place: (rel, a, u) => {
-      const { f, g } = step(rel)
-      const w = u * CASE_RATIO
-      return {
-        x: rel < 0 ? rel * w * 1.2 : w * 1.14 * f + w * 0.2 * g,
-        y: -a * u * 0.012,
-        z: rel < 0 ? 0 : -w * 0.34 * f - w * 0.035 * g,
-        rx: 2,
-        ry: rel < 0 ? 4 : 4 + 70 * f,
-        rz: 0,
-        o: band(rel, -0.35, 7.6, 0.6),
-      }
-    },
-  },
+// Per kind: the object's size from the front height H (px), its on-screen
+// width (for the grid edge), and how it is presented when in front.
+type Kind = {
+  unit: (H: number) => number // the size each object component expects
+  width: (u: number) => number // on-screen width of the front item
+  pose: (a: number) => { rx: number; ry: number; rz: number } // degrees; a = 1 in front
+}
+const kinds: Record<Category, Kind> = {
+  // sleeve square; the record slides out to the right when in front
+  albums: { unit: (H) => H * 0.86, width: (u) => u, pose: () => ({ rx: 0, ry: 0, rz: 0 }) },
+  // disc tilted back a little, like held up to the light
+  films: { unit: (H) => H * 0.9, width: (u) => u, pose: (a) => ({ rx: 30 - a * 12, ry: 0, rz: -4 + a * 3 }) },
+  books: { unit: (H) => H, width: (u) => u * BOOK_RATIO, pose: () => ({ rx: 2, ry: 0, rz: 0 }) },
+  games: { unit: (H) => H, width: (u) => u * CASE_RATIO, pose: () => ({ rx: 2, ry: 0, rz: 0 }) },
 }
 
-function useViewport() {
-  const [vp, setVp] = useState(() => ({
+function useStageSize(ref: RefObject<HTMLDivElement | null>) {
+  const [s, setS] = useState({
     w: typeof window === "undefined" ? 1920 : window.innerWidth,
     h: typeof window === "undefined" ? 1080 : window.innerHeight,
-  }))
-  useEffect(() => {
-    const on = () => setVp({ w: window.innerWidth, h: window.innerHeight })
-    window.addEventListener("resize", on)
-    return () => window.removeEventListener("resize", on)
-  }, [])
-  return vp
+    top: 140,
+  })
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const on = () => {
+      const r = el.getBoundingClientRect()
+      const header = document.querySelector(".about-header")
+      setS({ w: r.width || window.innerWidth, h: r.height || window.innerHeight, top: (header?.getBoundingClientRect().bottom ?? 140) - r.top })
+    }
+    on()
+    const ro = new ResizeObserver(on)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
+  return s
 }
 
 export default function Carousel3D({
@@ -164,52 +74,38 @@ export default function Carousel3D({
   reducedMotion,
   onActiveChange,
   onActivate,
-  paused = false,
-  hiddenIndex = null,
 }: {
   kind: Category
   items: Favorite[]
-  anchor: number // x (px) where the active item's left edge sits
+  anchor: number // x (px) where the front item's left edge stands
   playing: boolean
   reducedMotion: boolean
   onActiveChange: (index: number) => void
-  onActivate: (index: number) => void // click on the already-active item
-  paused?: boolean // input off (a game case is open on top)
-  hiddenIndex?: number | null // item lifted out of the row by the viewer
+  onActivate: (index: number) => void // click on the item in front
 }) {
-  const layout = layouts[kind]
+  const K = kinds[kind]
   const n = items.length
-  const vp = useViewport()
-  const u = layout.unit(vp.w, vp.h)
-  const originX = anchor + layout.half(u)
-
   const stageRef = useRef<HTMLDivElement>(null)
-  const worldRef = useRef<HTMLDivElement>(null)
+  const vp = useStageSize(stageRef)
+
+  // the same band and size rule as the games stage
+  const top = Math.max(vp.top, 96)
+  const bottom = Math.max(vp.h - 32 - 48 - 24, top + 200)
+  const band = Math.max(160, bottom - top)
+  const roomRight = Math.max(160, vp.w - anchor - 24)
+  const H = Math.min(band * 0.86, roomRight * 0.62 * (190 / 136), 640)
+  const u = K.unit(H)
+  const w = K.width(u)
+  const persp = vp.h / 2 / Math.tan(((FOV / 2) * Math.PI) / 180)
+  const midY = (top + bottom) / 2 - vp.h / 2
+
   const itemRefs = useRef<(HTMLDivElement | null)[]>([])
-  const onActiveChangeRef = useRef(onActiveChange)
-  const onActivateRef = useRef(onActivate)
-  onActiveChangeRef.current = onActiveChange
-  onActivateRef.current = onActivate
-  const kindRef = useRef(kind)
-  kindRef.current = kind
-  const pausedRef = useRef(paused)
-  pausedRef.current = paused
-  const hiddenRef = useRef(hiddenIndex)
-  hiddenRef.current = hiddenIndex
+  const cb = useRef({ onActiveChange, onActivate })
+  cb.current = { onActiveChange, onActivate }
+  const geo = useRef({ anchor, w, H, vw: vp.w, midY, persp })
+  geo.current = { anchor, w, H, vw: vp.w, midY, persp }
 
-  const state = useRef({
-    pos: reducedMotion ? 0 : -layout.intro,
-    target: 0,
-    active: -1,
-    lastInput: 0,
-    dir: 1,
-    tiltX: 0,
-    tiltY: 0,
-    pointerX: 0,
-    pointerY: 0,
-    pendingOpen: null as number | null, // games: clicked a case further down the row → open it once it arrives
-  })
-
+  const state = useRef({ pos: 0, from: 0, to: 0, t: 1, active: -1, time: 0 })
   const [active, setActive] = useState(0)
 
   // ── frame loop ──
@@ -217,192 +113,158 @@ export default function Carousel3D({
     const s = state.current
     let raf = 0
     let last = performance.now()
-
-    let settled = 0 // frames in a row with nothing moving
-    s.pendingOpen = null
-    let lastHidden: number | null | undefined
     const frame = (now: number) => {
+      raf = requestAnimationFrame(frame)
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      raf = requestAnimationFrame(frame)
-
-      // once input settles, snap to an item — leaning in the direction of
-      // travel, so a single wheel click always moves exactly one item
-      if (now - s.lastInput > 160 && s.target !== Math.round(s.target)) {
-        s.target = s.dir > 0 ? Math.ceil(s.target - 0.15) : Math.floor(s.target + 0.15)
+      s.time += dt
+      if (s.t < 1) {
+        s.t = Math.min(1, s.t + dt / (reducedMotion ? 0.25 : STEP_S))
+        s.pos = s.from + (s.to - s.from) * inOut(s.t)
       }
-
-      const k = 1 - Math.exp(-dt * (reducedMotion ? 30 : 6.5))
-      s.pos += (s.target - s.pos) * k
-      if (Math.abs(s.target - s.pos) < 0.0005) s.pos = s.target
-
-      // pointer parallax on the whole world
-      s.tiltX += (s.pointerY * -1.6 - s.tiltX) * (1 - Math.exp(-dt * 4))
-      s.tiltY += (s.pointerX * 2.2 - s.tiltY) * (1 - Math.exp(-dt * 4))
-      // Nothing moving: leave the DOM alone (the browser can skip style and
-      // layout work entirely while the row is at rest).
-      const moving =
-        s.target !== s.pos ||
-        Math.abs(s.pointerY * -1.6 - s.tiltX) > 0.002 ||
-        Math.abs(s.pointerX * 2.2 - s.tiltY) > 0.002 ||
-        lastHidden !== hiddenRef.current
-      settled = moving || s.pendingOpen !== null ? 0 : settled + 1
-      if (settled > 2) return
-      lastHidden = hiddenRef.current
-
-      if (worldRef.current) {
-        worldRef.current.style.transform = `rotateX(${s.tiltX.toFixed(3)}deg) rotateY(${s.tiltY.toFixed(3)}deg)`
-      }
-
+      const g = geo.current
+      const peek = g.w * 0.36
+      const front = g.anchor + g.w / 2 - g.vw / 2
+      const right = g.vw / 2 - peek + g.w / 2
+      const left = g.anchor > g.w * 0.55 ? -g.vw / 2 + peek - g.w / 2 : -g.vw / 2 - g.w * 0.9
+      const far = g.w * 1.6
+      const still = reducedMotion ? 0 : 1
       for (let i = 0; i < n; i++) {
         const el = itemRefs.current[i]
         if (!el) continue
-        let rel = i - s.pos
-        rel -= n * Math.round(rel / n)
-        const a = Math.max(0, 1 - Math.abs(rel))
-        const p = layout.place(rel, a, u)
-        el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, ${p.z.toFixed(2)}px) rotateX(${p.rx.toFixed(2)}deg) rotateY(${p.ry.toFixed(2)}deg) rotateZ(${p.rz.toFixed(2)}deg)`
-        el.style.setProperty("--o", p.o.toFixed(3))
+        let k = i - s.pos
+        k -= n * Math.round(k / n)
+        const ak = Math.abs(k)
+        if (ak > 2.2) {
+          if (el.style.visibility !== "hidden") el.style.visibility = "hidden"
+          continue
+        }
+        el.style.visibility = "visible"
+        const x =
+          k >= 0
+            ? k <= 1
+              ? front + (right - front) * k
+              : right + far * (k - 1)
+            : k >= -1
+              ? front + (front - left) * k
+              : left + far * (k + 1)
+        // depth: pushed back with distance; x/y scaled so items land where
+        // they would on the z = 0 plane (as in the WebGL stage)
+        const z = -(Math.min(ak, 2) ** 2) * g.H * 0.63
+        const depth = (g.persp - z) / g.persp
+        const a = Math.max(0, 1 - ak)
+        const p = K.pose(a)
+        const bob = Math.sin(s.time * 0.9 + i * 1.3) * g.H * 0.017 * still
+        const swayX = Math.sin(s.time * 0.7 + i) * 2.6 * still
+        const swayZ = Math.sin(s.time * 0.5 + i * 0.7) * 1.3 * still
+        const ry = -clamp(k, -1.5, 1.5) * 25.8
+        el.style.transform =
+          `translate3d(${(x * depth).toFixed(2)}px, ${(g.midY * depth + bob).toFixed(2)}px, ${z.toFixed(2)}px) ` +
+          `rotateY(${(ry + p.ry).toFixed(2)}deg) rotateX(${(p.rx + swayX).toFixed(2)}deg) rotateZ(${(p.rz + swayZ).toFixed(2)}deg)`
+        const blur = smooth(0.08, 0.92, Math.min(1, ak))
+        el.style.setProperty("--o", (1 - 0.5 * blur).toFixed(3))
         el.style.setProperty("--a", a.toFixed(3))
-        el.style.visibility = p.o < 0.002 || i === hiddenRef.current ? "hidden" : "visible"
+        el.style.setProperty("--blur", `${(blur * g.H * 0.022).toFixed(2)}px`)
+        el.dataset.far = String(blur > 0.01)
+        el.dataset.hover = String(ak > 0.5 && ak < 1.5 ? s.t >= 1 : kind === "albums")
+        el.style.zIndex = String(10 - Math.round(ak * 3))
       }
-
-      const idx = ((Math.round(s.pos) % n) + n) % n
-      if (s.pendingOpen !== null && idx === s.pendingOpen && Math.abs(s.target - s.pos) < 0.04) {
-        const i = s.pendingOpen
-        s.pendingOpen = null
-        onActivateRef.current(i)
-      }
+      const idx = ((Math.round(s.to) % n) + n) % n
       if (idx !== s.active) {
         s.active = idx
         setActive(idx)
-        onActiveChangeRef.current(idx)
+        cb.current.onActiveChange(idx)
       }
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [layout, n, u, reducedMotion])
+  }, [K, n, kind, reducedMotion])
 
-  // ── input: wheel, keys, drag, pointer parallax ──
+  // ── input: one item per gesture ──
   useEffect(() => {
     const s = state.current
     const stage = stageRef.current
     if (!stage) return
-
+    const go = (dir: number) => {
+      if (s.t < 1) return
+      s.from = s.pos
+      s.to = Math.round(s.pos) + dir
+      s.t = 0
+    }
+    let acc = 0
+    let lastWheel = 0
+    let used = false
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      if (pausedRef.current) return
-      s.pendingOpen = null
-      const d = (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY) + (e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX)
-      const delta = clamp(d * 0.0085, -0.9, 0.9) // one wheel notch ≈ one item
-      s.target += delta
-      if (delta) s.dir = Math.sign(delta)
-      s.lastInput = performance.now()
+      const now = performance.now()
+      if (now - lastWheel > 220) {
+        acc = 0
+        used = false
+      }
+      lastWheel = now
+      if (used && s.t < 1) return
+      const unit = e.deltaMode === 1 ? 16 : 1
+      acc += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX * unit : e.deltaY * unit
+      if (Math.abs(acc) > 28 && s.t >= 1) {
+        go(acc > 0 ? 1 : -1)
+        acc = 0
+        used = true
+      }
     }
     const onKey = (e: KeyboardEvent) => {
-      if (pausedRef.current) return
-      if (e.key === "Enter" && (e.target as Element | null)?.closest?.("button, a, input")) return
-      if (e.key === "Enter" || e.key === " ") {
-        if ((e.target as Element | null)?.closest?.("button, a")) return
-        e.preventDefault()
-        onActivateRef.current(((Math.round(s.target) % n) + n) % n)
-        return
-      }
-      if (["ArrowRight", "ArrowDown", "PageDown"].includes(e.key)) {
-        s.target = Math.round(s.target) + 1
-      } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) {
-        s.target = Math.round(s.target) - 1
-      } else return
+      const t = e.target as Element | null
+      if (["ArrowRight", "ArrowDown", "PageDown"].includes(e.key)) go(1)
+      else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) go(-1)
+      else if ((e.key === "Enter" || e.key === " ") && !t?.closest?.("button, a, input")) cb.current.onActivate(((Math.round(s.to) % n) + n) % n)
+      else return
       e.preventDefault()
-      s.lastInput = 0
     }
-
-    let drag: { x: number; y: number; t: number; moved: boolean; id: number } | null = null
-    let lastMove = { x: 0, t: 0, v: 0 }
+    let down: { x: number; y: number; t: number; id: number } | null = null
     const onDown = (e: PointerEvent) => {
-      if (pausedRef.current) return
-      s.pendingOpen = null
-      drag = { x: e.clientX, y: e.clientY, t: s.target, moved: false, id: e.pointerId }
-      lastMove = { x: e.clientX, t: performance.now(), v: 0 }
-    }
-    const onMove = (e: PointerEvent) => {
-      const r = stage.getBoundingClientRect()
-      s.pointerX = (e.clientX - r.left) / r.width - 0.5
-      s.pointerY = (e.clientY - r.top) / r.height - 0.5
-      if (!drag || e.pointerId !== drag.id) return
-      const dx = e.clientX - drag.x
-      const dy = e.clientY - drag.y
-      if (!drag.moved && Math.hypot(dx, dy) > 6) {
-        drag.moved = true
-        stage.setPointerCapture(e.pointerId)
-      }
-      if (!drag.moved) return
-      // either axis drives the line; dragging left/up moves forward
-      const d = Math.abs(dx) > Math.abs(dy) ? dx : dy
-      const next = drag.t - d / (u * 0.6)
-      if (next !== s.target) s.dir = Math.sign(next - s.target)
-      s.target = next
-      s.lastInput = performance.now() + 10_000 // hold while the finger is down
-      const now = performance.now()
-      lastMove = { x: d, t: now, v: (d - lastMove.x) / Math.max(1, now - lastMove.t) }
+      if (e.pointerType === "mouse" && e.button !== 0) return
+      down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }
     }
     const onUp = (e: PointerEvent) => {
-      if (!drag || e.pointerId !== drag.id) return
-      if (drag.moved) {
-        // fling: carry a little of the release velocity
-        s.target -= clamp((lastMove.v * 180) / (u * 0.6), -3, 3)
-        s.lastInput = performance.now() - 120
-      } else {
+      if (!down || e.pointerId !== down.id) return
+      const dx = e.clientX - down.x
+      const dy = e.clientY - down.y
+      const dt = performance.now() - down.t
+      down = null
+      if (Math.hypot(dx, dy) < 6 && dt < 800) {
         const hit = (e.target as Element).closest<HTMLElement>("[data-idx]")
-        if (hit) {
-          const i = Number(hit.dataset.idx)
-          let rel = i - s.pos
-          rel -= n * Math.round(rel / n)
-          if (Math.abs(rel) < 0.5) onActivateRef.current(i)
-          else {
-            s.target = Math.round(s.pos + rel)
-            s.lastInput = 0
-            if (kindRef.current === "games") s.pendingOpen = i
-          }
-        }
+        if (!hit) return
+        let k = Number(hit.dataset.idx) - s.pos
+        k -= n * Math.round(k / n)
+        if (Math.abs(k) < 0.5) cb.current.onActivate(Number(hit.dataset.idx))
+        else go(k > 0 ? 1 : -1)
+        return
       }
-      drag = null
+      // a sideways swipe or drag moves one item
+      if (Math.abs(dx) > 40 && Math.abs(dx) > 1.4 * Math.abs(dy) && dt < 900) go(dx < 0 ? 1 : -1)
     }
-    const onLeave = () => {
-      s.pointerX = 0
-      s.pointerY = 0
-    }
-
     window.addEventListener("wheel", onWheel, { passive: false })
     window.addEventListener("keydown", onKey)
     stage.addEventListener("pointerdown", onDown)
-    stage.addEventListener("pointermove", onMove)
     stage.addEventListener("pointerup", onUp)
     stage.addEventListener("pointercancel", onUp)
-    stage.addEventListener("pointerleave", onLeave)
     return () => {
       window.removeEventListener("wheel", onWheel)
       window.removeEventListener("keydown", onKey)
       stage.removeEventListener("pointerdown", onDown)
-      stage.removeEventListener("pointermove", onMove)
       stage.removeEventListener("pointerup", onUp)
       stage.removeEventListener("pointercancel", onUp)
-      stage.removeEventListener("pointerleave", onLeave)
     }
-  }, [n, u])
+  }, [n])
 
   return (
     <div
       ref={stageRef}
       className={`c3d-stage c3d-${kind}`}
-      style={{ perspective: `${layout.perspective}px`, perspectiveOrigin: `${originX + u * 0.6}px ${layout.top - 4}%` } as CSSProperties}
+      style={{ perspective: `${persp.toFixed(1)}px`, perspectiveOrigin: "50% 50%" } as CSSProperties}
       aria-roledescription="carousel"
     >
-      <div
-        className="c3d-origin"
-        style={{ left: originX, top: `${layout.top}%` }}
-      >
-        <div ref={worldRef} className="c3d-world">
+      <div className="c3d-origin" style={{ left: "50%", top: "50%" }}>
+        <div className="c3d-world">
           {items.map((it, i) => (
             <div
               key={it.slug}
