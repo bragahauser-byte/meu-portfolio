@@ -49,34 +49,6 @@ function useMedia(query: string) {
   return m
 }
 
-// Same cursor as the Home: a 20px dot in the site's black that turns red
-// over anything clickable that is a link or button.
-function DotCursor() {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const move = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return
-      el.style.opacity = "1"
-      el.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`
-      const over = !!(e.target as Element | null)?.closest?.('a, button, [data-hover="true"]')
-      el.dataset.link = String(over)
-    }
-    const leave = () => (el.style.opacity = "0")
-    const stage = (e: Event) => (el.dataset.link = String((e as CustomEvent<boolean>).detail))
-    window.addEventListener("stage-hover", stage)
-    window.addEventListener("pointermove", move)
-    document.documentElement.addEventListener("pointerleave", leave)
-    return () => {
-      window.removeEventListener("pointermove", move)
-      window.removeEventListener("stage-hover", stage)
-      document.documentElement.removeEventListener("pointerleave", leave)
-    }
-  }, [])
-  return <div ref={ref} className="about-cursor" aria-hidden="true" />
-}
-
 function Ext({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a className="about-link" href={href} target="_blank" rel="noreferrer">
@@ -218,7 +190,6 @@ export default function AboutPage({
         )}
       </div>
 
-      {hasHover && <DotCursor />}
     </div>
   )
 }

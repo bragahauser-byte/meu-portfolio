@@ -295,7 +295,7 @@ function useMediaQuery(query: string): boolean {
   return matches
 }
 
-// Custom fixed-position cursors (ViewCursor, CloseCursor, HomePageCursor) only
+// Hover-only affordances (the site cursor lives in src/cursor.tsx) only
 // make sense on pointer devices with real hover: on touch, there is no
 // mouseleave when a finger lifts, so they would stay stuck floating at the
 // last tap position. Callers gate rendering on this and fall back to the
@@ -495,96 +495,6 @@ function MockupVideo({
   )
 }
 
-// ── Cursors ───────────────────────────────────────────────────────────────────
-function CloseCursor({ x, y }: { x: number; y: number }) {
-  return (
-    <div
-      className="pointer-events-none fixed z-[9999]"
-      style={{ left: x, top: y, transform: "translate(-50%, -50%)" }}
-    >
-      <svg width="22" height="22" viewBox="0 0 22 22" fill="none" className="text-label">
-        <path
-          d="M3 3L19 19"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M19 3L3 19"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
-    </div>
-  )
-}
-
-// Over the home desktop project images: a plain white circle blended with
-// `mix-blend-mode: difference`, so whatever sits under the cursor — image,
-// text, flat background — reads as its own color inverted. No icon: the
-// inversion itself is the affordance, and drawing anything on top of it would
-// just sit on top of the effect instead of taking part in it.
-function ImageInvertCursor({
-  x,
-  y,
-  visible,
-}: {
-  x: number
-  y: number
-  visible: boolean
-}) {
-  // `transform` and `mix-blend-mode` live on the same element deliberately:
-  // a transformed *ancestor* creates its own stacking context and isolates
-  // blending inside it, so the circle would only ever blend against its own
-  // (empty) wrapper and paint as flat white instead of inverting the page.
-  return (
-    <div
-      className="pointer-events-none fixed z-[9998] rounded-full bg-white"
-      style={{
-        left: x,
-        top: y,
-        width: 64,
-        height: 64,
-        mixBlendMode: "difference",
-        transform: `translate(-50%, -50%) scale(${visible ? 1 : 0})`,
-        transition: "transform 220ms var(--ease-standard)",
-      }}
-    />
-  )
-}
-
-function HomePageCursor({
-  x,
-  y,
-  hidden,
-  overLink,
-}: {
-  x: number
-  y: number
-  hidden: boolean
-  overLink: boolean
-}) {
-  if (hidden) return null
-  return (
-    <div
-      className="pointer-events-none fixed z-[9998]"
-      style={{ left: x, top: y, transform: "translate(-50%, -50%)" }}
-    >
-      <div
-        className="rounded-full"
-        style={{
-          width: 20,
-          height: 20,
-          // same color + timing as the link hover, so dot and text change together
-          backgroundColor: overLink ? "var(--link-hover)" : "var(--c-label)",
-          transition: "background-color 150ms var(--ease-standard)",
-        }}
-      />
-    </div>
-  )
-}
-
 // ── Home page ─────────────────────────────────────────────────────────────────
 type HeroWord = {
   text: string
@@ -748,9 +658,6 @@ function HomePage({
   const [reach, setReach] = useState(2)
   useEffect(() => setReach((r) => Math.max(r, idx + 2)), [idx])
   const isNear = (i: number) => i <= reach || Math.abs(i - idx) <= 1
-  const [cursor, setCursor] = useState({ x: 0, y: 0 })
-  const [viewCursorVisible, setViewCursorVisible] = useState(false)
-  const [overLink, setOverLink] = useState(false)
   const heroRef = useRef<HTMLHeadingElement>(null)
   const { phase, lines } = useHomeEntrance(heroRef, holdEntrance)
   const hasHover = useHasHover()
@@ -811,15 +718,9 @@ function HomePage({
     }
   }, [isDesktop, isActive, goTo])
 
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    setCursor({ x: e.clientX, y: e.clientY })
-    setOverLink(!!(e.target as Element).closest("a"))
-  }, [])
-
   const activeProject = carouselItems[idx].project
 
   const openActive = () => {
-    setViewCursorVisible(false)
     const rect = panelRef.current?.getBoundingClientRect()
     onOpenProject(
       activeProject,
@@ -837,7 +738,6 @@ function HomePage({
       className="home relative w-full min-h-[100svh] bg-white lg:h-full lg:min-h-0"
       data-enter={phase}
       data-chrome={chromeVisible ? "visible" : "hidden"}
-      onMouseMove={handleMouseMove}
       style={{ cursor: hasHover ? "none" : "auto" }}
     >
       {/* Desktop width: 428px (Figma), never reaching into the counter's
@@ -894,13 +794,13 @@ function HomePage({
         <div
           ref={panelRef}
           data-home-panel
-          className="panel relative h-full w-full overflow-hidden rounded-[12px] bg-media"
+          className="panel relative h-full w-full overflow-hidden rounded-[12px] bg-media bg-clip-content p-px"
           style={{
             cursor: hasHover ? "none" : "pointer",
             visibility: panelHidden ? "hidden" : "visible",
           }}
-          onMouseEnter={() => hasHover && setViewCursorVisible(true)}
-          onMouseLeave={() => setViewCursorVisible(false)}
+          data-pointer="invert"
+          data-clickable
           onClick={openActive}
         >
           <div className="panel-media absolute inset-0">
@@ -976,6 +876,7 @@ function HomePage({
             key={i}
             type="button"
             aria-label={`Abrir ${projects[item.project].title}`}
+            data-pointer="invert"
             className="relative block aspect-[4/3] w-full overflow-hidden rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-hover)]"
             style={{
               backgroundColor: item.bg,
@@ -1067,21 +968,6 @@ function HomePage({
         ))}
       </nav>
 
-      {hasHover && (
-        <ImageInvertCursor
-          x={cursor.x}
-          y={cursor.y}
-          visible={viewCursorVisible}
-        />
-      )}
-      {hasHover && isActive && (
-        <HomePageCursor
-          x={cursor.x}
-          y={cursor.y}
-          hidden={viewCursorVisible}
-          overLink={overLink}
-        />
-      )}
     </div>
   )
 }
@@ -1147,7 +1033,6 @@ function ProjectPage({
   mediaVisible?: boolean
   textVisible?: boolean
 }) {
-  const [cursor, setCursor] = useState({ x: -100, y: -100 })
   const project = projects[id]
   const textBlockRef = useRef<HTMLDivElement>(null)
   const desktopMediaRef = useRef<HTMLDivElement>(null)
@@ -1170,7 +1055,7 @@ function ProjectPage({
         cursor: hasHover ? "none" : "auto",
         backgroundColor: backdropVisible ? "var(--c-bg)" : "transparent",
       }}
-      onMouseMove={(e) => setCursor({ x: e.clientX, y: e.clientY })}
+      data-pointer="close"
       onClick={() => {
         const media = desktopMediaRef.current
         // offsetParent is null while the desktop layout is display:none
@@ -1309,7 +1194,6 @@ function ProjectPage({
         </div>
       </div>
 
-      {hasHover && <CloseCursor x={cursor.x} y={cursor.y} />}
     </div>
   )
 }
@@ -1424,7 +1308,7 @@ function Flight({
     <div
       ref={boxRef}
       aria-hidden="true"
-      className="pointer-events-none fixed z-40 overflow-hidden rounded-[12px] bg-media"
+      className="pointer-events-none fixed z-40 overflow-hidden rounded-[12px] bg-media bg-clip-content p-px"
       style={{
         left: from.left,
         top: from.top,

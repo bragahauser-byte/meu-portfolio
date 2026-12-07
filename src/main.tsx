@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import SiteCursor from './cursor'
 import './index.css'
 
 // Prévia do iPhone Duo aberto: um iframe chamado "duo-fold" (ou ?fold=1)
@@ -36,6 +37,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
       <App />
+      <SiteCursor />
     </BrowserRouter>
   </React.StrictMode>,
 )

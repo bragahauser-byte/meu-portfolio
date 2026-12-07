@@ -184,6 +184,60 @@ function plainCanvas(color: THREE.Color, seed: number, size = 256, grain = 8) {
   return c
 }
 
+// The back cover: no scan of it exists, so it takes the cover's dominant
+// colour (what most back covers continue) with the paper's grain and a
+// barcode box, instead of a blank board that reads as missing.
+function dominant(img: CanvasImageSource | undefined, fallback: THREE.Color) {
+  // components stay in sRGB: plainCanvas writes them straight into the
+  // (sRGB) canvas, like the cover scan they were read from
+  if (!img) return fallback.clone().convertLinearToSRGB()
+  try {
+    const [, x] = canvas(32)
+    x.drawImage(img, 0, 0, 32, 32)
+    const d = x.getImageData(0, 0, 32, 32).data
+    const bins = new Map<number, { n: number; r: number; g: number; b: number }>()
+    for (let k = 0; k < d.length; k += 4) {
+      const key = ((d[k] >> 5) << 6) | ((d[k + 1] >> 5) << 3) | (d[k + 2] >> 5)
+      const e = bins.get(key) ?? { n: 0, r: 0, g: 0, b: 0 }
+      e.n++
+      e.r += d[k]
+      e.g += d[k + 1]
+      e.b += d[k + 2]
+      bins.set(key, e)
+    }
+    let best = { n: 0, r: 0, g: 0, b: 0 }
+    for (const e of bins.values()) if (e.n > best.n) best = e
+    return new THREE.Color(best.r / best.n / 255, best.g / best.n / 255, best.b / best.n / 255)
+  } catch {
+    return fallback.clone().convertLinearToSRGB()
+  }
+}
+
+function backCanvas(color: THREE.Color, w: number, h: number, seed: number) {
+  const W = 512
+  const H = Math.round((W * h) / w)
+  const [c, x] = canvas(W, H)
+  const base = plainCanvas(color, seed, 256, 7)
+  x.drawImage(base, 0, 0, W, H)
+  // barcode box, lower right, as on the back of a trade book
+  const bw = W * 0.26
+  const bh = bw * 0.62
+  const bx = W * 0.92 - bw
+  const by = H * 0.94 - bh
+  x.fillStyle = "#fbfaf6"
+  x.fillRect(bx, by, bw, bh)
+  const r = rng(seed + 7)
+  x.fillStyle = "#151412"
+  let px = bx + bw * 0.08
+  while (px < bx + bw * 0.92) {
+    const lw = 1 + Math.floor(r() * 3)
+    if (r() < 0.62) x.fillRect(px, by + bh * 0.1, lw, bh * 0.66)
+    px += lw + 1
+  }
+  x.fillRect(bx + bw * 0.08, by + bh * 0.82, bw * 0.84, 1.5)
+  return c
+}
+
 export function buildBook(
   spec: BookSpec,
   cover: THREE.Texture,
@@ -216,7 +270,8 @@ export function buildBook(
   const boardEdge = new THREE.MeshStandardMaterial({ color: spec.edge.clone().multiplyScalar(0.85), roughness: 0.8 })
   const coverMat = new THREE.MeshPhysicalMaterial({ map: cover, roughness: hard ? 0.62 : 0.5, clearcoat: hard ? 0.05 : 0.25, clearcoatRoughness: 0.5 })
   const insideMat = new THREE.MeshStandardMaterial({ map: placeholder(), color: hard ? spec.tone.clone().lerp(paper, 0.55) : paper.clone(), roughness: 0.9 })
-  const backMat = new THREE.MeshStandardMaterial({ map: ct(plainCanvas(spec.tone.clone().lerp(spec.edge, 0.5), seed)), roughness: hard ? 0.65 : 0.5 })
+  const backColor = dominant(cover.image as CanvasImageSource | undefined, spec.tone)
+  const backMat = new THREE.MeshPhysicalMaterial({ map: ct(backCanvas(backColor, w, h, seed)), roughness: hard ? 0.62 : 0.5, clearcoat: hard ? 0.05 : 0.25, clearcoatRoughness: 0.5 })
   const backInside = new THREE.MeshStandardMaterial({ color: paper, roughness: 0.9 })
   const spineMat = new THREE.MeshPhysicalMaterial({ map: ct(spineCanvas(spec, seed)), roughness: 0.6, clearcoat: hard ? 0 : 0.2 })
 
@@ -449,6 +504,9 @@ export function buildBook(
     if (!hasPages || open < 0.95 || held) return false
     const h = toPage(r)
     if (!h) return false
+    // only from the front: seen from the side or from behind, a drag turns
+    // the book over instead of a page
+    if (lray.direction.z > -0.35 * lray.direction.length()) return false
     const x = h.x - xh
     if (Math.abs(h.y) > ph / 2 + 4 || Math.abs(x) > L + 6) return false
     const n = turned()

@@ -259,6 +259,7 @@ export default function Carousel3D({
     <div
       ref={stageRef}
       className={`c3d-stage c3d-${kind}`}
+      data-pointer="invert"
       style={{ perspective: `${persp.toFixed(1)}px`, perspectiveOrigin: "50% 50%" } as CSSProperties}
       aria-roledescription="carousel"
     >

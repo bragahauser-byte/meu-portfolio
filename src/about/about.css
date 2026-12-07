@@ -72,24 +72,9 @@
 .about-fav[aria-current='page'] { color: var(--c-label); }
 .about-fav[aria-current='page'] { background-size: 100% 1.5px; }
 
-/* Dot cursor (same as Home) */
+/* The cursor itself lives in src/cursor.tsx (whole site) */
 .about[data-cursor='dot'],
 .about[data-cursor='dot'] * { cursor: none !important; }
-.about-cursor {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 9999;
-  width: 20px;
-  height: 20px;
-  border-radius: 9999px;
-  background: var(--c-label);
-  pointer-events: none;
-  opacity: 0;
-  transition: background-color 150ms var(--ease-standard), opacity 150ms linear;
-  will-change: transform;
-}
-.about-cursor[data-link='true'] { background: var(--link-hover); }
 
 /* Close (48×48 hit area, 26px X drawn with two 2.18px strokes) */
 .about-close {

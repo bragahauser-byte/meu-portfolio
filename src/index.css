@@ -264,3 +264,59 @@ html, body, #root {
 :root[data-fold='1'] { --proj-col: calc(var(--seg1-right) - 64px); }
 :root[data-fold='1'] .proj-mobile { display: none !important; }
 :root[data-fold='1'] .proj-desktop { display: flex !important; }
+
+/* ── Cursor do site (src/cursor.tsx) ──────────────────────────────────────────
+   Seta em repouso, bolinha sobre o que reage, bolinha + ↗ vermelha em link
+   externo, X na página de projeto. 22px, o tamanho do X de fechar. Só com
+   mouse/trackpad: no toque fica o comportamento do sistema. */
+html.site-cursor,
+html.site-cursor * {
+  cursor: none !important;
+}
+.site-cursor-el {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 10000;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  color: var(--c-label);
+  opacity: 0;
+  transition: opacity 120ms linear;
+  will-change: transform;
+}
+html:not(.site-cursor) .site-cursor-el { display: none; }
+.site-cursor-el[data-on='true'] { opacity: 1; }
+/* sobre os cards da home e os álbuns, livros e jogos: cor invertida */
+.site-cursor-el[data-invert='true'] {
+  color: #fff;
+  mix-blend-mode: difference;
+}
+.site-cursor-el > * {
+  position: absolute;
+  display: block;
+  transition:
+    transform 160ms var(--ease-standard),
+    opacity 120ms linear;
+}
+.sc-arrow { left: -1px; top: -1px; transform-origin: 1px 1px; }
+.sc-dot {
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.sc-ext { left: 13px; top: 6px; transform-origin: 0 100%; }
+.sc-close { left: -11px; top: -11px; }
+
+.site-cursor-el:not([data-mode='arrow']) .sc-arrow { opacity: 0; transform: scale(0.4); }
+.site-cursor-el:is([data-mode='arrow'], [data-mode='close']) .sc-dot { opacity: 0; transform: scale(0.3); }
+.site-cursor-el:not([data-mode='ext']) .sc-ext { opacity: 0; transform: scale(0.4); }
+.site-cursor-el:not([data-mode='close']) .sc-close { opacity: 0; transform: scale(0.6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-cursor-el > * { transition: opacity 80ms linear; }
+}

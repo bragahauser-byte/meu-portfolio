@@ -109,5 +109,5 @@ export default function ObjectStage({
       : kind === "books"
         ? "Books: left and right arrows browse and turn pages, Enter opens or closes the book"
         : "Games: left and right arrows browse, Enter opens the case"
-  return <div ref={ref} className="games-stage" data-ready={ready} role="region" aria-roledescription="carousel" aria-label={label} tabIndex={0} />
+  return <div ref={ref} className="games-stage" data-pointer="invert" data-ready={ready} role="region" aria-roledescription="carousel" aria-label={label} tabIndex={0} />
 }

@@ -715,7 +715,13 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     if (Math.hypot(dx, dy) < 6 && dt < 800) {
       drag.vx = drag.vy = 0
       const h = pick(e.clientX, e.clientY)
-      if (!h.slot) return
+      if (!h.slot) {
+        // a click on the empty stage puts the open object away, so the
+        // carousel is free again
+        const f = front()
+        if (f?.openTarget) toggleOpen()
+        return
+      }
       if (h.slot.kTo !== 0) return go(h.slot.kTo > 0 ? 1 : -1)
       if (h.disc >= 0) return tapDisc(h.slot, h.disc)
       const rig = h.slot.built?.rig
