@@ -7,12 +7,12 @@ import { useTrack } from "./useTrack"
 import { setSfxMuted, swoosh, unlockSfx } from "./games/sfx"
 import "./about.css"
 
-// The games stage (and three.js with it) only loads on the Games page.
-const GamesStage = lazy(() => import("./games/GamesStage"))
+// The WebGL stage (and three.js with it) only loads on a Favorites page.
+const ObjectStage = lazy(() => import("./stage/ObjectStage"))
 
 export type AboutView = "about" | Category
 
-const categories: Category[] = ["albums", "films", "books", "games"]
+const categories: Category[] = ["albums", "books", "games"]
 
 const links = {
   workco: "https://www.work.co/",
@@ -291,9 +291,10 @@ function AboutBody() {
 }
 
 // ── Favorites scene: looping carousel + credits (+ sound) ───────────────────
-// Albums, Screen and Books: the CSS 3D carousel. Games: the WebGL stage with
-// real cases (three.js loads only here). No on-screen hints: the cursor
-// changes over anything that reacts, and that is enough.
+// Every category runs on the WebGL stage (three.js loads only here): records
+// that slide out and play, books that open and turn their pages, game cases
+// that open. Without WebGL, the CSS 3D carousel stands in. No on-screen
+// hints: the cursor changes over anything that reacts, and that is enough.
 function FavoritesScene({
   kind,
   anchor,
@@ -308,8 +309,17 @@ function FavoritesScene({
   const [musicIdx, setMusicIdx] = useState<number | null>(null)
   const item = items[active]
   const isGames = kind === "games"
-  const [webgl] = useState(() => isGames && hasWebGL())
-  const track = kind === "albums" ? item.track ?? null : isGames && musicIdx !== null ? items[musicIdx].game?.ost ?? null : null
+  const [webgl] = useState(() => hasWebGL())
+  const playingItem = musicIdx !== null ? items[musicIdx] : null
+  const track = !webgl
+    ? kind === "albums"
+      ? item.track ?? null
+      : null
+    : kind === "albums"
+      ? playingItem?.track ?? null
+      : isGames
+        ? playingItem?.game?.ost ?? null
+        : null
   const { playing, muted, toggle } = useTrack(track?.src ?? null)
 
   useEffect(() => setSfxMuted(muted), [muted])
@@ -319,7 +329,7 @@ function FavoritesScene({
   const onActiveChange = useCallback(
     (i: number) => {
       setActive((prev) => {
-        if (prev !== i && !isGames) {
+        if (prev !== i && !webgl) {
           const now = performance.now()
           if (now - lastSwoosh.current > 110) {
             lastSwoosh.current = now
@@ -329,7 +339,7 @@ function FavoritesScene({
         return i
       })
     },
-    [isGames],
+    [webgl],
   )
   const onActivate = useCallback(() => {
     if (kind === "albums") toggle()
@@ -349,7 +359,7 @@ function FavoritesScene({
     <>
       {webgl ? (
         <Suspense fallback={null}>
-          <GamesStage items={items} anchor={anchor} reducedMotion={reducedMotion} onActive={onActiveChange} onMusic={setMusicIdx} />
+          <ObjectStage kind={kind} items={items} anchor={anchor} reducedMotion={reducedMotion} onActive={onActiveChange} onMusic={setMusicIdx} />
         </Suspense>
       ) : (
         <Carousel3D

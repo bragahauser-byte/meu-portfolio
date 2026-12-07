@@ -39,7 +39,6 @@ const kinds: Record<Category, Kind> = {
   // sleeve square; the record slides out to the right when in front
   albums: { unit: (H) => H * 0.86, width: (u) => u, pose: () => ({ rx: 0, ry: 0, rz: 0 }) },
   // disc tilted back a little, like held up to the light
-  films: { unit: (H) => H * 0.9, width: (u) => u, pose: (a) => ({ rx: 30 - a * 12, ry: 0, rz: -4 + a * 3 }) },
   books: { unit: (H) => H, width: (u) => u * BOOK_RATIO, pose: () => ({ rx: 2, ry: 0, rz: 0 }) },
   games: { unit: (H) => H, width: (u) => u * CASE_RATIO, pose: () => ({ rx: 2, ry: 0, rz: 0 }) },
 }
@@ -277,7 +276,6 @@ export default function Carousel3D({
               aria-hidden={i !== active}
             >
               {kind === "albums" && <Record item={it} u={u} spinning={i === active && playing} />}
-              {kind === "films" && <Disc item={it} u={u} />}
               {kind === "books" && <Book item={it} u={u} index={i} />}
               {kind === "games" && <GameBox item={it} u={u} />}
             </div>
@@ -322,32 +320,6 @@ function Record({ item, u, spinning }: { item: Favorite; u: number; spinning: bo
   )
 }
 
-// ── CD / DVD ─────────────────────────────────────────────────────────────────
-function Disc({ item, u }: { item: Favorite; u: number }) {
-  // Real CD proportions (120 mm): 15 mm hole, clear hub to ~33 mm with a
-  // stacking ring, a mirror band, the printed area out to ~117 mm and a clear
-  // polycarbonate lip at the very edge.
-  return (
-    <div className="cd" style={{ "--d": `${u}px` } as CSSProperties}>
-      <div className="face cd-shadow" />
-      <div className="cd-spin">
-        <div className="face cd-edge cd-edge-1" />
-        <div className="face cd-edge cd-edge-2" />
-        <div className="face cd-edge cd-edge-3" />
-        <div className="face cd-clear" />
-        <div className="face cd-art" style={{ backgroundImage: `url(${item.cover})` }} />
-        <div className="face cd-grooves" />
-        <div className="face cd-mirror" />
-        <div className="face cd-hub" />
-      </div>
-      {/* light stays put while the disc turns underneath it */}
-      <div className="face cd-iris" />
-      <div className="face cd-glint" />
-      <div className="face cd-rim" />
-    </div>
-  )
-}
-
 // ── Book ─────────────────────────────────────────────────────────────────────
 const lum = (rgb: string) => {
   const [r, g, b] = rgb.match(/\d+/g)!.map(Number)
@@ -355,9 +327,11 @@ const lum = (rgb: string) => {
 }
 
 function Book({ item, u, index }: { item: Favorite; u: number; index: number }) {
-  const h = u
-  const w = (u * 670) / 966
-  const d = u * (0.085 + ((index * 37) % 5) * 0.012) // thickness varies a little per book
+  // real proportions (mm), scaled so a 300 mm book is u tall
+  const b = item.book
+  const h = b ? (u * b.h) / 300 : u
+  const w = b ? (u * b.w) / 300 : (u * 670) / 966
+  const d = b ? (u * b.d) / 300 : u * (0.085 + ((index * 37) % 5) * 0.012)
   const face = (fw: number, fh: number, transform: string, extra: CSSProperties = {}): CSSProperties => ({
     position: "absolute",
     left: "50%",

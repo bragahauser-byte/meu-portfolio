@@ -47,19 +47,13 @@
       "path": "/about/albums/",
       "name": "Favorite albums",
       "title": "Favorite Albums — Gabriel Braga",
-      "description": "Albums Gabriel Braga keeps coming back to, from Pink Floyd and The Beatles to Radiohead, Tame Impala and Porter Robinson — browsed as 3D vinyl records."
-    },
-    "films": {
-      "path": "/about/screen/",
-      "name": "Favorite films, series and anime",
-      "title": "Screen: Favorite Films, Series & Anime — Gabriel Braga",
-      "description": "Films, series and anime Gabriel Braga loves, from Perfect Days, Parasite and Ainda Estou Aqui to Breaking Bad, Frieren and Akira — browsed as 3D discs, each credited to its creators."
+      "description": "Albums Gabriel Braga keeps coming back to, from Pink Floyd and The Beatles to Radiohead, Tame Impala and Porter Robinson — 3D records you can turn over, pull out of their worn sleeves and play."
     },
     "books": {
       "path": "/about/books/",
       "name": "Favorite books",
       "title": "Favorite Books — Gabriel Braga",
-      "description": "Books that shaped how Gabriel Braga thinks about design, by Don Norman, Paul Rand, Massimo Vignelli, Ellen Lupton and more — browsed as 3D books."
+      "description": "Books that shaped how Gabriel Braga thinks about design, by Don Norman, Paul Rand, Massimo Vignelli, Ellen Lupton and more — 3D books at their real sizes that open and let you turn the first pages."
     },
     "games": {
       "path": "/about/games/",

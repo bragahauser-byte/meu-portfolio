@@ -1,10 +1,9 @@
 import type { PlatformId } from "./games/platforms"
 
 // Favorites shown on the About screens. Every entry credits its authors:
-// albums → artist, films/series → director (and original author when it is
-// an adaptation), books → author. Covers live in /public/about.
+// albums → artist, books → author, games → studio. Covers live in /public/about.
 
-export type Category = "albums" | "films" | "books" | "games"
+export type Category = "albums" | "books" | "games"
 
 export type Favorite = {
   slug: string
@@ -15,6 +14,33 @@ export type Favorite = {
   tone: string // average color of the whole cover
   track?: { title: string; src: string } // albums only
   game?: GameMedia // games only
+  vinyl?: VinylMedia // albums only
+  book?: BookMedia // books only
+}
+
+// A record in its sleeve: scans of the sleeve's front and back and of the
+// label (cut to a circle). `year` drives the wear: the older the pressing,
+// the more the sleeve has lived (fading, ring wear, split seams, stains…).
+export type VinylMedia = {
+  front: string
+  back: string
+  label: string
+  year: number
+  disc: VinylColor
+}
+// black vinyl unless a colour is given; opacity < 1 = translucent pressing
+export type VinylColor = { color?: [number, number, number]; opacity?: number; marble?: boolean }
+
+// A book at its real size (mm). `pages`: the ten pages a visitor can turn,
+// plus the one left under them (p01…p11); `inside`: the inside of the
+// front cover, when the scan has it (p00).
+export type BookMedia = {
+  h: number
+  w: number
+  d: number
+  hard: boolean
+  pages: string[]
+  inside?: string
 }
 
 export type GameMedia = {
@@ -29,6 +55,14 @@ const cover = (cat: Category, slug: string) => `${base}about/${cat}/${slug}.webp
 const song = (file: string) => `${base}about/songs/${file}`
 const rgb = (c: number[]) => `rgb(${c[0]} ${c[1]} ${c[2]})`
 
+// coloured pressings (the rest are black vinyl)
+const pressing: Record<string, VinylColor> = {
+  aaa: { color: [222, 222, 218], opacity: 0.8, marble: true }, // clear with black smoke
+  nurture: { color: [244, 246, 244], opacity: 0.34 }, // crystal clear
+  "minecraft-volume-alpha": { color: [38, 186, 62], opacity: 0.8 }, // translucent green
+  "the-new-abnormal": { color: [214, 22, 38], opacity: 0.86 }, // translucent red
+}
+
 function album(
   slug: string,
   title: string,
@@ -39,6 +73,7 @@ function album(
   edge: number[],
   tone: number[],
 ): Favorite {
+  const dir = `${base}about/albums/${slug}/`
   return {
     slug,
     title,
@@ -47,8 +82,11 @@ function album(
     edge: rgb(edge),
     tone: rgb(tone),
     track: file ? { title: track, src: song(file) } : undefined,
+    vinyl: { front: `${dir}front.webp`, back: `${dir}back.webp`, label: `${dir}label.webp`, year, disc: pressing[slug] ?? {} },
   }
 }
+
+export const needleSound = `${base}about/albums/needle.mp3`
 
 export const albums: Favorite[] = [
   album("dark-side-of-the-moon", "The Dark Side of the Moon", "Pink Floyd", 1973, "Money", "money.mp3", [1, 1, 1], [7, 7, 6]),
@@ -74,46 +112,51 @@ export const albums: Favorite[] = [
   album("significant-other", "Significant Other", "Limp Bizkit", 1999, "Nookie", "nookie.mp3", [132, 110, 138], [139, 111, 129]),
 ]
 
-function film(slug: string, title: string, credit: string, edge: number[], tone: number[]): Favorite {
-  return { slug, title, credit, cover: cover("films", slug), edge: rgb(edge), tone: rgb(tone) }
-}
-
-// "Screen": films, series and anime, mixed on purpose (genre, format and
-// color all change from one disc to the next).
-export const films: Favorite[] = [
-  film("perfect-days", "Perfect Days", "Directed by Wim Wenders, 2023", [43, 31, 14], [79, 67, 57]),
-  film("frieren", "Frieren: Beyond Journey's End", "Directed by Keiichirō Saitō, from the manga by Kanehito Yamada & Tsukasa Abe, 2023", [107, 120, 106], [143, 174, 155]),
-  film("breaking-bad", "Breaking Bad", "Created by Vince Gilligan, 2008", [137, 112, 85], [143, 127, 99]),
-  film("parasite", "Parasite", "Directed by Bong Joon Ho, 2019", [41, 66, 58], [59, 84, 73]),
-  film("akira", "Akira", "Directed by Katsuhiro Otomo, from his manga, 1988", [29, 27, 27], [73, 50, 46]),
-  film("the-bear", "The Bear", "Created by Christopher Storer, 2022", [203, 210, 228], [194, 198, 212]),
-  film("whiplash", "Whiplash", "Directed by Damien Chazelle, 2014", [0, 0, 0], [26, 25, 29]),
-  film("evangelion", "Neon Genesis Evangelion", "Directed by Hideaki Anno, 1995", [46, 65, 102], [51, 64, 90]),
-  film("ainda-estou-aqui", "Ainda Estou Aqui", "Directed by Walter Salles, 2024", [129, 146, 156], [114, 118, 121]),
-  film("into-the-spider-verse", "Spider-Man: Into the Spider-Verse", "Directed by Bob Persichetti, Peter Ramsey & Rodney Rothman, 2018", [0, 0, 0], [44, 31, 41]),
-  film("the-office", "The Office", "Developed by Greg Daniels, from the series by Ricky Gervais & Stephen Merchant, 2005", [148, 144, 144], [137, 133, 134]),
-  film("the-batman", "The Batman", "Directed by Matt Reeves, 2022", [203, 16, 16], [162, 17, 18]),
-  film("shawshank-redemption", "The Shawshank Redemption", "Directed by Frank Darabont, from the novella by Stephen King, 1994", [64, 45, 38], [95, 80, 66]),
-  film("spirited-away", "Spirited Away", "Written and directed by Hayao Miyazaki, 2001", [59, 53, 48], [88, 70, 62]),
-  film("attack-on-titan", "Attack on Titan", "Directed by Tetsurō Araki, from the manga by Hajime Isayama, 2013", [75, 39, 13], [115, 84, 59]),
-  film("empire-strikes-back", "Star Wars: The Empire Strikes Back", "Directed by Irvin Kershner, 1980", [22, 22, 22], [26, 23, 23]),
-]
-
-function book(slug: string, title: string, author: string, edge: number[], tone: number[]): Favorite {
-  return { slug, title, credit: author, cover: cover("books", slug), edge: rgb(edge), tone: rgb(tone) }
+// size: height × width × thickness in cm (the publisher's numbers; thickness
+// estimated from the page count where it is not published). pages: how many
+// page scans are in public/about/books/<slug>/ (0 = the book stays closed;
+// 12 = the scan also has the inside of the front cover).
+function book(
+  slug: string,
+  title: string,
+  author: string,
+  size: [number, number, number],
+  hard: boolean,
+  pages: 0 | 11 | 12,
+  edge: number[],
+  tone: number[],
+): Favorite {
+  const dir = `${base}about/books/${slug}/`
+  const p = (n: number) => `${dir}p${String(n).padStart(2, "0")}.webp`
+  return {
+    slug,
+    title,
+    credit: author,
+    cover: cover("books", slug),
+    edge: rgb(edge),
+    tone: rgb(tone),
+    book: {
+      h: size[0] * 10,
+      w: size[1] * 10,
+      d: size[2] * 10,
+      hard,
+      pages: pages ? Array.from({ length: 11 }, (_, i) => p(i + 1)) : [],
+      inside: pages === 12 ? p(0) : undefined,
+    },
+  }
 }
 
 export const books: Favorite[] = [
-  book("design-of-everyday-things", "The Design of Everyday Things", "Don Norman", [217, 180, 49], [209, 169, 47]),
-  book("thoughts-on-design", "Thoughts on Design", "Paul Rand", [128, 128, 128], [134, 134, 134]),
-  book("mamba-mentality", "The Mamba Mentality: How I Play", "Kobe Bryant, photographs by Andrew D. Bernstein", [21, 21, 21], [82, 80, 75]),
-  book("vignelli-canon", "The Vignelli Canon", "Massimo Vignelli", [254, 57, 22], [254, 60, 25]),
-  book("paul-rand-conversations", "Paul Rand: Conversations with Students", "Michael Kroeger", [253, 228, 52], [246, 192, 55]),
-  book("ayrton-senna", "Ayrton Senna: Memories and Mementoes from a Life Lived at Full Speed", "Christopher Hilton", [53, 48, 35], [96, 79, 37]),
-  book("thinking-with-type", "Thinking with Type", "Ellen Lupton", [214, 152, 49], [222, 153, 36]),
-  book("steve-jobs", "Steve Jobs", "Walter Isaacson", [254, 254, 254], [165, 165, 165]),
-  book("politics-of-design", "The Politics of Design", "Ruben Pater", [18, 13, 13], [49, 38, 34]),
-  book("distinction", "Distinction: A Social Critique of the Judgement of Taste", "Pierre Bourdieu", [134, 108, 81], [181, 122, 67]),
+  book("design-of-everyday-things", "The Design of Everyday Things", "Don Norman", [22.9, 15.2, 2.7], false, 11, [217, 180, 49], [209, 169, 47]),
+  book("thoughts-on-design", "Thoughts on Design", "Paul Rand", [27.3, 21.6, 1.2], true, 11, [128, 128, 128], [134, 134, 134]),
+  book("mamba-mentality", "The Mamba Mentality: How I Play", "Kobe Bryant, photographs by Andrew D. Bernstein", [28.2, 23.4, 2.5], true, 0, [21, 21, 21], [82, 80, 75]),
+  book("vignelli-canon", "The Vignelli Canon", "Massimo Vignelli", [21.0, 14.8, 1.1], false, 12, [254, 57, 22], [254, 60, 25]),
+  book("paul-rand-conversations", "Paul Rand: Conversations with Students", "Michael Kroeger", [20.3, 14.0, 1.2], true, 11, [253, 228, 52], [246, 192, 55]),
+  book("ayrton-senna", "Ayrton Senna: Memories and Mementoes from a Life Lived at Full Speed", "Christopher Hilton", [31.0, 22.0, 4.0], true, 0, [53, 48, 35], [96, 79, 37]),
+  book("thinking-with-type", "Thinking with Type", "Ellen Lupton", [21.7, 18.0, 2.5], false, 11, [214, 152, 49], [222, 153, 36]),
+  book("steve-jobs", "Steve Jobs", "Walter Isaacson", [23.5, 15.6, 5.6], true, 11, [254, 254, 254], [165, 165, 165]),
+  book("politics-of-design", "The Politics of Design", "Ruben Pater", [17.3, 11.2, 1.3], false, 12, [18, 13, 13], [49, 38, 34]),
+  book("distinction", "Distinction: A Social Critique of the Judgement of Taste", "Pierre Bourdieu", [23.5, 15.5, 4.2], false, 11, [134, 108, 81], [181, 122, 67]),
 ]
 
 // Games: each one is a physical case. `cover` is the small insert scan used by
@@ -153,11 +196,10 @@ export const games: Favorite[] = [
   game("gta-vi", "Grand Theft Auto VI", "Rockstar Games", "ps5", 2026, 0, [24, 20, 30], [150, 100, 150], "Grand Theft Auto VI — Main Menu"),
 ]
 
-export const favorites: Record<Category, Favorite[]> = { albums, films, books, games }
+export const favorites: Record<Category, Favorite[]> = { albums, books, games }
 
 export const categoryLabel: Record<Category, string> = {
   albums: "Albums",
-  films: "Screen",
   books: "Books",
   games: "Games",
 }

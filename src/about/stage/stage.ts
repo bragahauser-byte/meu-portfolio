@@ -1,0 +1,1005 @@
+import * as THREE from "three"
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
+import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js"
+import { discLift, swoosh, unlockSfx } from "../games/sfx"
+
+// ── Object stage (WebGL) ─────────────────────────────────────────────────────
+// One renderer for a whole Favorites page: a looping carousel of real 3D
+// objects — game cases, records in their sleeves, books. What the objects
+// are, how they open and what they sound like comes from a Profile; the
+// stage owns layout, focus, motion and input, the same for every category.
+//
+// Layout respects the site grid: the object in front stands with its left
+// edge on the Experience column (`anchor`), centred in the band between the
+// header and the credits. Its neighbours peek in from the screen edges,
+// turned towards it, pushed back and softly out of focus (rendered into a
+// blurred layer and blended in by a per-object mask, so focus follows each
+// one as it slides).
+//
+// Motion: every object lives on a slot with a relative index k (0 = in
+// front). Changing item eases every k by ±1 in 0.85 s (cubic in-out); the one
+// that leaves closes on the way out. In front, the object floats and sways a
+// little, turns when dragged (with inertia) and opens on click. Games: a disc
+// taken off its hub plays the soundtrack. Albums: the record slides out,
+// spins and plays. Books: the cover opens and the pages turn.
+
+export type StageItem = {
+  slug: string
+  openable: boolean
+  music: "disc" | "open" | "none" // when the item's music starts
+}
+
+export type Rig = {
+  root: THREE.Group
+  spec: { w: number; h: number; d: number }
+  discs: { body: THREE.Group; pick: THREE.Mesh }[]
+  setOpen: (t: number) => void
+  update?: (dt: number, open: number) => void // every frame while on stage
+  focus?: () => void // became the item in front (warm up what opening needs)
+  tap?: (pointWorld: THREE.Vector3) => boolean // click on the open object
+  step?: (dir: 1 | -1) => boolean // arrows / wheel while open
+  dispose?: () => void
+}
+
+export type Built = { rig: Rig; textures: THREE.Texture[] }
+
+export type BuildContext = {
+  loadTex: (url: string) => Promise<THREE.Texture>
+  keyDir: THREE.Vector3
+  renderer: THREE.WebGLRenderer
+}
+
+export type Profile = {
+  refH: number // mm: the height that fills the band
+  refW: number
+  build: (index: number, ctx: BuildContext) => Promise<Built>
+  shared?: THREE.Texture[] // textures shared by every rig (never disposed per rig)
+  open: {
+    dur: number // s
+    curve: (t: number) => number
+    close: (t: number) => number
+    snap?: number // clock position of the "click" (shake + sound)
+    onSnap?: () => void
+    onClosed?: () => void // sound once the close is almost done
+    onStart?: (open: boolean) => void // sound as the opening/closing starts
+    pose: { rx: number; ry: number } // how the open object presents itself
+  }
+  opened?: (index: number) => void // fully open (music profiles: needle drop…)
+  closed?: (index: number) => void // closing or leaving
+  musicDelay?: number // ms between "opened" and the music
+  dispose?: () => void
+}
+
+export type StageLayout = {
+  anchor: number // px from the container's left: where the front object's left edge stands
+  top: number // px: top of the free band (below the header)
+  bottom: number // px: bottom of the free band (above the credits)
+}
+
+export type StageOptions = {
+  container: HTMLElement
+  items: StageItem[]
+  profile: Profile
+  start?: number
+  layout: StageLayout
+  reducedMotion: boolean
+  onActive?: (index: number) => void
+  onMusic?: (index: number | null) => void
+  onOpen?: (open: boolean) => void
+}
+
+export type ObjectStage = {
+  ready: Promise<void>
+  setLayout: (l: StageLayout) => void
+  go: (dir: 1 | -1) => void
+  toggleOpen: () => void
+  dispose: () => void
+}
+
+const FOV = 24
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+export const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+export const outCubic = (t: number) => 1 - Math.pow(1 - t, 3)
+
+// Opening, over 1.5 s: the catch strains (a few percent, with a tremor),
+// gives way, the lid swings and settles. `SNAP` is where the click sounds.
+export const SNAP = 0.3
+export const openCurve = (t: number) => {
+  if (t < SNAP) {
+    const u = t / SNAP
+    return 0.04 * u * u * (3 - 2 * u) + 0.0035 * u * Math.sin(u * 46)
+  }
+  if (t < SNAP + 0.07) {
+    const u = (t - SNAP) / 0.07
+    return 0.04 + 0.26 * u * u
+  }
+  return 0.3 + 0.7 * outCubic((t - SNAP - 0.07) / (1 - SNAP - 0.07))
+}
+export const closeCurve = (t: number) => inOut(t) * smooth(0, 0.06, t)
+// inverse of a monotonic curve on [0, 1] (to swap curves mid-way without a jump)
+const invert = (f: (t: number) => number, y: number) => {
+  let lo = 0
+  let hi = 1
+  for (let i = 0; i < 24; i++) {
+    const m = (lo + hi) / 2
+    if (f(m) < y) lo = m
+    else hi = m
+  }
+  return (lo + hi) / 2
+}
+
+
+type Slot = {
+  index: number
+  built: Built | null
+  pending: Promise<Built> | null
+  slot: THREE.Group // carousel position
+  float: THREE.Group // idle bob and sway
+  spin: THREE.Group // drag rotation
+  model: THREE.Group // centres the case
+  shadow: THREE.Mesh
+  hit: THREE.Mesh // invisible box for hover / clicks while closed
+  k: number
+  kFrom: number
+  kTo: number
+  open: number // eased opening 0–1
+  openT: number // opening clock 0–1
+  openTarget: 0 | 1
+  openFrom: number // opening when the slide started (leaving cases close on the way out)
+  rx: number
+  ry: number
+  ryFrom: number
+  disc: number | null
+  discLift: number[]
+  discSpin: number[]
+  left: number // distance from the case's centre to its left edge (mm), live
+  gone: boolean
+}
+
+const blurFrag = /* glsl */ `
+  uniform sampler2D tex;
+  uniform vec2 dir;
+  varying vec2 vUv;
+  void main() {
+    vec4 c = texture2D(tex, vUv) * 0.19648;
+    c += (texture2D(tex, vUv + dir * 1.41176) + texture2D(tex, vUv - dir * 1.41176)) * 0.29691;
+    c += (texture2D(tex, vUv + dir * 3.29412) + texture2D(tex, vUv - dir * 3.29412)) * 0.09447;
+    c += (texture2D(tex, vUv + dir * 5.17647) + texture2D(tex, vUv - dir * 5.17647)) * 0.01038;
+    gl_FragColor = c;
+  }
+`
+const quadVert = /* glsl */ `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`
+const compositeFrag = /* glsl */ `
+  uniform sampler2D tScene;
+  uniform sampler2D tBlur;
+  uniform sampler2D tMask;
+  uniform float ghost;
+  varying vec2 vUv;
+  void main() {
+    vec4 s = texture2D(tScene, vUv);
+    vec4 b = texture2D(tBlur, vUv) * ghost;
+    float a = clamp(texture2D(tMask, vUv).r * 1.15, 0.0, 1.0);
+    vec4 c = mix(s, b, a);
+    if (c.a > 0.0001) c.rgb /= c.a;
+    gl_FragColor = c;
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    gl_FragColor.rgb *= gl_FragColor.a;
+  }
+`
+
+function blobTexture() {
+  const c = document.createElement("canvas")
+  c.width = c.height = 256
+  const x = c.getContext("2d")!
+  const g = x.createRadialGradient(128, 128, 0, 128, 128, 128)
+  g.addColorStop(0, "rgba(0,0,0,1)")
+  g.addColorStop(0.45, "rgba(0,0,0,0.5)")
+  g.addColorStop(1, "rgba(0,0,0,0)")
+  x.fillStyle = g
+  x.fillRect(0, 0, 256, 256)
+  return new THREE.CanvasTexture(c)
+}
+
+export function createObjectStage(opts: StageOptions): ObjectStage {
+  const { container, items, reducedMotion, profile } = opts
+  const H_REF = profile.refH
+  const W_REF = profile.refW
+  const P = profile.open
+  const n = items.length
+  const mod = (i: number) => ((i % n) + n) % n
+  let layout = opts.layout
+  let disposed = false
+
+  // ── renderer ──
+  const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "high-performance" })
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.75)
+  renderer.setPixelRatio(dpr)
+  renderer.setClearColor(0x000000, 0)
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.toneMapping = THREE.NeutralToneMapping
+  renderer.toneMappingExposure = 1.02
+  const canvas = renderer.domElement
+  canvas.className = "games-canvas"
+  container.appendChild(canvas)
+
+  const scene = new THREE.Scene()
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  scene.environment = envTex
+  scene.environmentIntensity = 0.45
+  scene.environmentRotation.set(0.5, 2.4, 0)
+  const keyDir = new THREE.Vector3(-180, 260, 420).normalize()
+  const key = new THREE.DirectionalLight(0xffffff, 1.6)
+  key.position.copy(keyDir).multiplyScalar(1000)
+  scene.add(key)
+  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.5)
+  fill.position.set(300, 40, 200)
+  scene.add(fill)
+  const rim = new THREE.DirectionalLight(0xffffff, 0.55)
+  rim.position.set(0, -300, -500)
+  scene.add(rim)
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9a9a, 0.35))
+
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 10, 8000)
+  const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+  const blob = blobTexture()
+  const shared = new Set<THREE.Texture>(profile.shared ?? [])
+  const loader = new THREE.TextureLoader()
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+
+  // ── render targets: sharp scene, blurred scene, focus mask ──
+  const rtScene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+  const rtA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
+  const rtB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
+  const rtMask = new THREE.WebGLRenderTarget(1, 1)
+  const rtM1 = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const rtM2 = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const blurMat = new THREE.ShaderMaterial({
+    uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2() } },
+    vertexShader: quadVert,
+    fragmentShader: blurFrag,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
+  })
+  const compositeMat = new THREE.ShaderMaterial({
+    uniforms: { tScene: { value: rtScene.texture }, tBlur: { value: rtB.texture }, tMask: { value: rtM2.texture }, ghost: { value: 0.5 } },
+    vertexShader: quadVert,
+    fragmentShader: compositeFrag,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
+  })
+  const quad = new FullScreenQuad(blurMat)
+  const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff })
+
+  // ── layout maths ──
+  const size = { w: 1, h: 1 }
+  let wpp = 1 // world units (mm) per screen pixel on the z = 0 plane
+  let dist = 1000
+  let caseWpx = 300
+
+  const resize = () => {
+    size.w = container.clientWidth || 1
+    size.h = container.clientHeight || 1
+    renderer.setSize(size.w, size.h, false)
+    camera.aspect = size.w / size.h
+    const band = Math.max(160, layout.bottom - layout.top)
+    const roomRight = Math.max(160, size.w - layout.anchor - 24)
+    const caseHpx = Math.min(band * 0.86, roomRight * 0.62 * (H_REF / W_REF), 640)
+    wpp = H_REF / caseHpx
+    caseWpx = W_REF / wpp
+    dist = (size.h * wpp) / (2 * tan)
+    camera.position.set(0, 0, dist)
+    camera.lookAt(0, 0, 0)
+    camera.near = dist * 0.1
+    camera.far = dist * 4
+    camera.updateProjectionMatrix()
+    const pw = Math.floor(size.w * dpr)
+    const ph = Math.floor(size.h * dpr)
+    rtScene.setSize(pw, ph)
+    const lw = Math.max(1, Math.ceil(pw / 3))
+    const lh = Math.max(1, Math.ceil(ph / 3))
+    for (const rt of [rtA, rtB, rtMask, rtM1, rtM2]) rt.setSize(lw, lh)
+  }
+
+  // screen px → world on the z = 0 plane
+  const toWorldX = (px: number) => (px - size.w / 2) * wpp
+  const bandY = () => -((layout.top + layout.bottom) / 2 - size.h / 2) * wpp
+
+  // x (world, z = 0 plane) of a slot's centre for relative index k
+  const slotX = (k: number, left: number) => {
+    const front = toWorldX(layout.anchor) + left
+    const peek = caseWpx * 0.36
+    const right = toWorldX(size.w - peek + caseWpx / 2)
+    const roomLeft = layout.anchor > caseWpx * 0.55
+    const leftX = roomLeft ? toWorldX(peek - caseWpx / 2) : toWorldX(-caseWpx * 0.9)
+    const far = W_REF * 1.6
+    if (k >= 0) return k <= 1 ? front + (right - front) * k : right + far * (k - 1)
+    return k >= -1 ? front + (front - leftX) * k : leftX + far * (k + 1)
+  }
+
+  // ── slots ──
+  const slots: Slot[] = []
+  const cache = new Map<number, Promise<Built>>()
+  const built = new Map<number, Built>()
+
+  const loadTex = (url: string) =>
+    loader.loadAsync(url).then((t) => {
+      t.colorSpace = THREE.SRGBColorSpace
+      t.anisotropy = aniso
+      return t
+    })
+
+  const build = (index: number): Promise<Built> => {
+    const hit = cache.get(index)
+    if (hit) return hit
+    const p = profile.build(index, { loadTex, keyDir, renderer }).then((b) => {
+      built.set(index, b)
+      return b
+    })
+    cache.set(index, p)
+    return p
+  }
+
+  const disposeBuilt = (index: number) => {
+    const b = built.get(index)
+    cache.delete(index)
+    built.delete(index)
+    if (!b) return
+    b.rig.root.removeFromParent()
+    b.rig.dispose?.()
+    b.rig.root.traverse((o) => {
+      const m = o as THREE.Mesh
+      m.geometry?.dispose()
+      const mat = m.material as THREE.Material | THREE.Material[] | undefined
+      for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+        // only the per-case clones: shared textures stay for the other cases
+        for (const v of Object.values(x)) if (v instanceof THREE.Texture && !shared.has(v) && !b.textures.includes(v)) v.dispose()
+        x.dispose()
+      }
+    })
+    b.textures.forEach((t) => t.dispose())
+  }
+
+  const makeSlot = (index: number, k: number): Slot => {
+    const slot = new THREE.Group()
+    const float = new THREE.Group()
+    const spin = new THREE.Group()
+    const model = new THREE.Group()
+    slot.add(float)
+    float.add(spin)
+    spin.add(model)
+    scene.add(slot)
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, opacity: 0.3 }),
+    )
+    // a soft ellipse facing the camera, just under the case (the camera looks
+    // straight on, so a floor plane would collapse into a line)
+    shadow.renderOrder = -1
+    scene.add(shadow)
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))
+    hit.visible = true
+    spin.add(hit)
+    const s: Slot = {
+      index,
+      built: null,
+      pending: null,
+      slot,
+      float,
+      spin,
+      model,
+      shadow,
+      hit,
+      k,
+      kFrom: k,
+      kTo: k,
+      open: 0,
+      openT: 0,
+      openTarget: 0,
+      openFrom: 0,
+      rx: 0,
+      ry: 0,
+      ryFrom: 0,
+      disc: null,
+      discLift: [],
+      discSpin: [],
+      left: W_REF / 2,
+      gone: false,
+    }
+    s.pending = build(index).then((b) => {
+      if (disposed || !slots.includes(s)) return b
+      s.built = b
+      b.rig.setOpen(0)
+      model.add(b.rig.root)
+      s.discLift = b.rig.discs.map(() => 0)
+      s.discSpin = b.rig.discs.map(() => 0)
+      const sp = b.rig.spec
+      hit.scale.set(sp.w, sp.h, sp.d)
+      center(s)
+      if (s.kTo === 0 && !slide) b.rig.focus?.()
+      return b
+    })
+    slots.push(s)
+    return s
+  }
+
+  const removeSlot = (s: Slot) => {
+    slots.splice(slots.indexOf(s), 1)
+    s.built?.rig.root.removeFromParent()
+    scene.remove(s.slot, s.shadow)
+    s.shadow.geometry.dispose()
+    ;(s.shadow.material as THREE.Material).dispose()
+    s.hit.geometry.dispose()
+    ;(s.hit.material as THREE.Material).dispose()
+  }
+
+  // centre the case on its slot for the current opening, and measure how far
+  // its left edge sits from that centre (the front case keeps that edge on
+  // the grid while it opens)
+  const box3 = new THREE.Box3()
+  const vC = new THREE.Vector3()
+  const center = (s: Slot) => {
+    const b = s.built
+    if (!b) return
+    b.rig.setOpen(s.open)
+    b.rig.root.position.set(0, 0, 0)
+    b.rig.root.updateMatrixWorld(true)
+    // measure in the rig's own frame
+    const inv = new THREE.Matrix4().copy(b.rig.root.matrixWorld).invert()
+    box3.makeEmpty()
+    const tmp = new THREE.Box3()
+    b.rig.root.traverse((o) => {
+      const m = o as THREE.Mesh
+      // tori (hub and tray rings) sit inside the case but their boxes overshoot when turned
+      if (!m.isMesh || !m.geometry || m.name === "pick" || m.geometry.type === "TorusGeometry") return
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+      tmp.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).applyMatrix4(inv)
+      box3.union(tmp)
+    })
+    box3.getCenter(vC)
+    s.model.position.copy(vC).multiplyScalar(-1)
+    s.left = vC.x - box3.min.x
+    if (s.open > 0.02) {
+      const sz = box3.getSize(new THREE.Vector3())
+      s.hit.scale.set(sz.x, sz.y, sz.z)
+    } else {
+      const sp = b.rig.spec
+      s.hit.scale.set(sp.w, sp.h, sp.d)
+    }
+  }
+
+  let active = mod(opts.start ?? 0)
+  const front = () => slots.find((s) => s.kTo === 0 && !s.gone) ?? null
+
+  const neighbours = () => {
+    for (const k of [-1, 1]) {
+      const idx = mod(active + k)
+      if (!slots.some((s) => !s.gone && s.kTo === k && s.index === idx)) makeSlot(idx, k)
+    }
+    // warm the next ones further out, release what is far away
+    for (const k of [-2, 2]) void build(mod(active + k)).catch(() => undefined)
+    const keep = new Set([-2, -1, 0, 1, 2].map((k) => mod(active + k)))
+    for (const s of slots) keep.add(s.index)
+    for (const i of [...built.keys()]) if (!keep.has(i)) disposeBuilt(i)
+  }
+
+  // ── carousel ──
+  let slide: { t: number; dur: number } | null = null
+  const onActive = opts.onActive
+  let musicTimer = 0
+  const music = (i: number | null) => {
+    window.clearTimeout(musicTimer)
+    opts.onMusic?.(i)
+  }
+  const musicLater = (i: number) => {
+    window.clearTimeout(musicTimer)
+    const ms = profile.musicDelay ?? 0
+    if (ms <= 0) return opts.onMusic?.(i)
+    musicTimer = window.setTimeout(() => opts.onMusic?.(i), ms)
+  }
+
+  const go = (dir: 1 | -1) => {
+    if (disposed || slide) return
+    unlockSfx()
+    const cur = front()
+    if (cur) {
+      cur.openTarget = 0
+      cur.openFrom = cur.open
+      cur.ryFrom = cur.ry
+      if (cur.disc !== null) cur.disc = null
+      if (cur.open > 0.01) profile.closed?.(cur.index)
+    }
+    music(null)
+    opened = false
+    opts.onOpen?.(false)
+    active = mod(active + dir)
+    for (const s of slots) {
+      s.kFrom = s.k
+      s.kTo = s.k - dir
+      if (Math.abs(s.kTo) > 1) s.gone = true
+    }
+    // the case that arrives from beyond the edge
+    const inc = makeSlot(mod(active + dir), 2 * dir)
+    inc.kTo = dir
+    neighbours()
+    slide = { t: 0, dur: reducedMotion ? 0.25 : 0.85 }
+    swoosh(dir)
+    idle = 0
+    onActive?.(active)
+  }
+
+  const toggleOpen = () => {
+    const s = front()
+    if (!s || !s.built || slide) return
+    unlockSfx()
+    if (!items[s.index].openable) {
+      shake = 0.6
+      return
+    }
+    const to: 0 | 1 = s.openTarget ? 0 : 1
+    // keep the lid where it is when reversing mid-way
+    if (s.openT > 0 && s.openT < 1) {
+      const y = s.openTarget ? P.curve(s.openT) : P.close(s.openT)
+      s.openT = invert(to ? P.curve : P.close, y)
+    }
+    s.openTarget = to
+    snapped = false
+    closing = !to
+    if (!to) {
+      if (s.disc !== null) s.disc = null
+      music(null)
+      profile.closed?.(s.index)
+    }
+    opened = false
+    P.onStart?.(!!to)
+    opts.onOpen?.(!!to)
+    drag.vx = drag.vy = 0
+  }
+
+  // ── input ──
+  const drag = { on: false, x: 0, y: 0, x0: 0, y0: 0, t0: 0, tl: 0, vx: 0, vy: 0, id: -1, type: "mouse" }
+  let idle = 0
+  let shake = 0
+  let snapped = false
+  let closing = false
+  let opened = false
+  let hover: { slot: Slot | null; disc: number } = { slot: null, disc: -1 }
+  const mouse = { x: 0, y: 0, in: false }
+  let frameNo = 0
+  const ray = new THREE.Raycaster()
+  const ndc = new THREE.Vector2()
+
+  const pick = (cx: number, cy: number) => {
+    const r = canvas.getBoundingClientRect()
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1)
+    ray.setFromCamera(ndc, camera)
+    let best: { slot: Slot | null; disc: number; d: number } = { slot: null, disc: -1, d: Infinity }
+    for (const s of slots) {
+      if (s.gone || !s.built || Math.abs(s.k) > 1.2) continue
+      if (s.k === 0 && s.open > 0.6) {
+        s.built.rig.discs.forEach((dr, i) => {
+          const h = ray.intersectObject(dr.pick, false)[0]
+          if (h && h.distance < best.d) best = { slot: s, disc: i, d: h.distance - 0.01 }
+        })
+      }
+      const h = ray.intersectObject(s.hit, false)[0]
+      // a disc wins over its own case (the case box encloses it)
+      if (h && h.distance < best.d && best.slot !== s) best = { slot: s, disc: -1, d: h.distance }
+    }
+    return best
+  }
+
+  const setHover = (h: { slot: Slot | null; disc: number }) => {
+    const was = !!hover.slot
+    hover = h
+    canvas.dataset.hover = String(!!h.slot)
+    // the page cursor only re-checks on pointer moves: tell it when what is
+    // under a still pointer changes
+    if (was !== !!h.slot) window.dispatchEvent(new CustomEvent("stage-hover", { detail: !!h.slot }))
+  }
+
+  const onDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return
+    unlockSfx()
+    drag.on = true
+    drag.id = e.pointerId
+    drag.type = e.pointerType
+    drag.x = drag.x0 = e.clientX
+    drag.y = drag.y0 = e.clientY
+    drag.t0 = drag.tl = performance.now()
+    drag.vx = drag.vy = 0
+    idle = 0
+    canvas.setPointerCapture?.(e.pointerId)
+  }
+  const rotating = () => drag.type === "mouse" || (front()?.open ?? 0) > 0.5
+  const onMove = (e: PointerEvent) => {
+    if (!drag.on || e.pointerId !== drag.id) {
+      if (e.pointerType === "mouse") {
+        mouse.x = e.clientX
+        mouse.y = e.clientY
+        mouse.in = true
+        setHover(pick(e.clientX, e.clientY))
+      }
+      return
+    }
+    const now = performance.now()
+    const dt = Math.max(1, now - drag.tl) / 1000
+    const dx = e.clientX - drag.x
+    const dy = e.clientY - drag.y
+    drag.x = e.clientX
+    drag.y = e.clientY
+    drag.tl = now
+    const s = front()
+    if (!s || slide || !rotating()) return
+    if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return
+    const k = 0.006
+    s.ry += dx * k
+    s.rx = clamp(s.rx + dy * k, -1.2, 1.2)
+    drag.vx = (dy * k) / dt
+    drag.vy = (dx * k) / dt
+  }
+  const onUp = (e: PointerEvent) => {
+    if (!drag.on || e.pointerId !== drag.id) return
+    drag.on = false
+    const dx = e.clientX - drag.x0
+    const dy = e.clientY - drag.y0
+    const dt = performance.now() - drag.t0
+    if (performance.now() - drag.tl > 90) drag.vx = drag.vy = 0
+    if (e.type !== "pointerup") return
+    if (Math.hypot(dx, dy) < 6 && dt < 800) {
+      drag.vx = drag.vy = 0
+      const h = pick(e.clientX, e.clientY)
+      if (!h.slot) return
+      if (h.slot.kTo !== 0) return go(h.slot.kTo > 0 ? 1 : -1)
+      if (h.disc >= 0) return tapDisc(h.slot, h.disc)
+      const rig = h.slot.built?.rig
+      if (rig?.tap && h.slot.open > 0.9) {
+        const hit = ray.intersectObject(rig.root, true).find((x) => (x.object as THREE.Mesh).isMesh && x.object.name !== "pick")
+        if (hit && rig.tap(hit.point)) return
+      }
+      return toggleOpen()
+    }
+    // touch: a quick sideways swipe changes game
+    if (!rotating() && Math.abs(dx) > 40 && Math.abs(dx) > 1.4 * Math.abs(dy) && dt < 700) go(dx < 0 ? 1 : -1)
+  }
+  const onLeave = () => {
+    mouse.in = false
+    setHover({ slot: null, disc: -1 })
+  }
+
+  const tapDisc = (s: Slot, i: number) => {
+    if (s.disc === i) {
+      s.disc = null
+      music(null)
+      return
+    }
+    s.disc = i
+    discLift()
+    music(s.index)
+  }
+
+  const stepOpen = (d: 1 | -1) => {
+    const s = front()
+    if (!s?.built?.rig.step || s.open < 0.9 || slide) return false
+    return s.built.rig.step(d)
+  }
+
+  let wheelAcc = 0
+  let wheelLast = 0
+  let wheelUsed = false
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault()
+    const now = performance.now()
+    if (now - wheelLast > 220) {
+      wheelAcc = 0
+      wheelUsed = false
+    }
+    wheelLast = now
+    if (wheelUsed && slide) return
+    const unit = e.deltaMode === 1 ? 16 : 1
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX * unit : e.deltaY * unit
+    wheelAcc += d
+    if (Math.abs(wheelAcc) > 28 && !slide) {
+      const d = wheelAcc > 0 ? 1 : -1
+      if (!stepOpen(d)) go(d)
+      wheelAcc = 0
+      wheelUsed = true
+    }
+  }
+  const onKey = (e: KeyboardEvent) => {
+    const t = e.target as Element | null
+    if (t?.closest?.("input, textarea")) return
+    if (["ArrowRight", "ArrowDown", "PageDown"].includes(e.key)) {
+      if (!stepOpen(1)) go(1)
+    } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) {
+      if (!stepOpen(-1)) go(-1)
+    }
+    else if ((e.key === "Enter" || e.key === " ") && !t?.closest?.("button, a")) toggleOpen()
+    else return
+    e.preventDefault()
+  }
+
+  canvas.addEventListener("pointerdown", onDown)
+  canvas.addEventListener("pointermove", onMove)
+  canvas.addEventListener("pointerup", onUp)
+  canvas.addEventListener("pointercancel", onUp)
+  canvas.addEventListener("lostpointercapture", onUp)
+  canvas.addEventListener("pointerleave", onLeave)
+  window.addEventListener("wheel", onWheel, { passive: false })
+  window.addEventListener("keydown", onKey)
+  const ro = new ResizeObserver(resize)
+  ro.observe(container)
+  resize()
+
+  // ── frame ──
+  const clock = new THREE.Timer()
+  let raf = 0
+  let elapsed = 0
+  const nearestTurn = (a: number) => Math.round(a / (2 * Math.PI)) * 2 * Math.PI
+
+  const place = (s: Slot, time: number, e: number) => {
+    const k = s.k
+    const ak = Math.abs(k)
+    const z = -(Math.min(ak, 2) ** 2) * 120
+    const depth = (dist - z) / dist
+    s.slot.position.set(slotX(k, ak < 1 ? s.left * (1 - ak) + (W_REF / 2) * ak : W_REF / 2) * depth, bandY() * depth, z)
+    s.slot.rotation.set(0.04, -clamp(k, -1.5, 1.5) * 0.45, 0)
+    // narrow screens: an open case shrinks to fit beside the anchor
+    if (s.built && k === 0 && s.open > 0) {
+      const roomPx = size.w - layout.anchor - 16
+      const needPx = ((s.left * 2) / wpp) * 1.02
+      const f = Math.min(1, roomPx / needPx)
+      s.slot.scale.setScalar(1 + (f - 1) * s.open)
+    } else s.slot.scale.setScalar(1)
+    // float: a slow bob and sway, a little out of phase per slot
+    const still = reducedMotion ? 0 : 1
+    const bob = Math.sin(time * 0.9 + s.index * 1.3) * 3.2 * still
+    s.float.position.y = bob
+    s.float.rotation.x = Math.sin(time * 0.7 + s.index) * 0.045 * still
+    s.float.rotation.z = (Math.sin(time * 0.5 + s.index * 0.7) * 0.022 + (k === 0 ? shake * 0.035 * Math.sin(time * 70) : 0)) * still
+    // presentation: closed faces the camera, open tilts back to show inside
+    const o = s.open
+    const sway = k === 0 && !drag.on && o < 0.01 ? Math.sin(time * 0.33) * 0.1 * smooth(1.5, 4, idle) * still : 0
+    if (slide && s.ryFrom !== 0 && Math.abs(s.kTo) >= 1) s.ry = s.ryFrom + (nearestTurn(s.ryFrom) - s.ryFrom) * e
+    s.spin.rotation.set(s.rx + P.pose.rx * o, s.ry + sway + P.pose.ry * o, 0)
+    // shadow
+    const spec = s.built?.rig.spec
+    const hgt = spec?.h ?? H_REF
+    s.shadow.position.set(s.slot.position.x, s.slot.position.y - (hgt / 2) * s.slot.scale.x - 16, s.slot.position.z - 40)
+    const wide = (s.left * 2) * s.slot.scale.x
+    s.shadow.scale.set(wide * 0.92 + 30 + bob * 2, 15 + 8 * o + bob * 0.6, 1)
+    ;(s.shadow.material as THREE.MeshBasicMaterial).opacity = (0.26 - bob * 0.012 - 0.03 * o) * (1 - 0.65 * Math.min(1, ak))
+  }
+
+  const frame = () => {
+    raf = requestAnimationFrame(frame)
+    if (disposed) return
+    clock.update()
+    const dt = Math.min(0.05, clock.getDelta())
+    elapsed += dt
+    const s0 = front()
+
+    // carousel slide
+    let e = 1
+    if (slide) {
+      slide.t = Math.min(1, slide.t + dt / slide.dur)
+      e = inOut(slide.t)
+    }
+    for (const s of [...slots]) {
+      s.k = s.kFrom + (s.kTo - s.kFrom) * e
+      if (slide && s.kFrom === 0 && s.kTo !== 0) {
+        // the case leaving closes as it goes
+        s.open = s.openFrom * (1 - e)
+        s.openT = 0
+        s.rx *= 1 - e
+        if (s.built) center(s)
+      }
+    }
+    if (slide && slide.t >= 1) {
+      slide = null
+      front()?.built?.rig.focus?.()
+      for (const s of [...slots]) {
+        s.k = s.kFrom = s.kTo
+        if (s.gone) removeSlot(s)
+        else if (s.k !== 0) {
+          s.open = s.openFrom = 0
+          s.openTarget = 0
+          s.rx = s.ry = s.ryFrom = 0
+        }
+      }
+    }
+
+    // the case in front: opening, drag inertia, discs
+    if (s0) {
+      if (!drag.on) {
+        s0.ry += drag.vy * dt
+        s0.rx = clamp(s0.rx + drag.vx * dt, -1.2, 1.2)
+        const damp = Math.exp(-3.2 * dt)
+        drag.vx *= damp
+        drag.vy *= damp
+        if (!s0.openTarget) s0.rx *= Math.exp(-0.9 * dt)
+        idle += dt
+      }
+      if (s0.built && (s0.openT !== s0.openTarget || (s0.openTarget === 1 && s0.openT < 1))) {
+        const prev = s0.openT
+        const dur = reducedMotion ? 0.45 : P.dur
+        s0.openT = clamp(s0.openT + (s0.openTarget ? 1 : -1) * (dt / dur), 0, 1)
+        if (P.snap !== undefined && s0.openTarget && prev < P.snap && s0.openT >= P.snap && !snapped) {
+          snapped = true
+          shake = 1
+          P.onSnap?.()
+        }
+        if (closing && s0.openT < 0.12 && prev >= 0.12) {
+          closing = false
+          P.onClosed?.()
+        }
+        s0.open = s0.openTarget ? P.curve(s0.openT) : P.close(s0.openT)
+        center(s0)
+        if (s0.openTarget && s0.openT >= 1 && !opened) {
+          opened = true
+          profile.opened?.(s0.index)
+          if (items[s0.index].music === "open") musicLater(s0.index)
+        }
+      }
+      // discs: the one in hand lifts off its hub and spins; hover lifts a little
+      const b = s0.built
+      if (b) {
+        b.rig.discs.forEach((dr, i) => {
+          const target = s0.disc === i ? 1 : hover.slot === s0 && hover.disc === i ? 0.22 : 0
+          s0.discLift[i] += (target - s0.discLift[i]) * (1 - Math.exp(-(target > s0.discLift[i] ? 7 : 5) * dt))
+          const spinTo = s0.disc === i ? 0.9 : 0
+          s0.discSpin[i] += (spinTo - s0.discSpin[i]) * (1 - Math.exp(-1.4 * dt))
+          dr.body.position.set(0, 0, 16 * s0.discLift[i])
+          dr.body.rotation.z -= s0.discSpin[i] * dt
+        })
+      }
+    }
+    shake *= Math.exp(-9 * dt)
+    for (const s of slots) s.built?.rig.update?.(dt, s.open)
+
+    for (const s of slots) place(s, elapsed, e)
+    // things move under a still pointer (slides, lids): refresh the hover now and then
+    if (mouse.in && !drag.on && ++frameNo % 6 === 0) setHover(pick(mouse.x, mouse.y))
+    render()
+  }
+
+  // ── render: sharp scene, blurred copy, per-case focus mask, composite ──
+  const weight = (s: Slot) => smooth(0.08, 0.92, Math.min(1, Math.abs(s.k)))
+  const blurPass = (src: THREE.Texture, srcW: number, srcH: number, dst: THREE.WebGLRenderTarget, dx: number, dy: number) => {
+    quad.material = blurMat
+    blurMat.uniforms.tex.value = src
+    blurMat.uniforms.dir.value.set(dx / srcW, dy / srcH)
+    renderer.setRenderTarget(dst)
+    quad.render(renderer)
+  }
+  const render = () => {
+    renderer.setRenderTarget(rtScene)
+    renderer.clear()
+    renderer.render(scene, camera)
+
+    // blurred layer (two rounds of a separable blur at a third of the size)
+    const lw = rtA.width
+    const lh = rtA.height
+    blurPass(rtScene.texture, rtScene.width, rtScene.height, rtA, 3, 0)
+    blurPass(rtA.texture, lw, lh, rtB, 0, 1.6)
+    blurPass(rtB.texture, lw, lh, rtA, 1.6, 0)
+    blurPass(rtA.texture, lw, lh, rtB, 0, 1.6)
+
+    // mask: each case drawn flat in its out-of-focus weight
+    renderer.setRenderTarget(rtMask)
+    renderer.clear()
+    const any = slots.some((s) => weight(s) > 0.002)
+    if (any) {
+      scene.overrideMaterial = maskMat
+      const vis = slots.map((s) => s.slot.visible)
+      for (const s of slots) s.shadow.visible = false
+      renderer.autoClear = false
+      for (const s of slots) {
+        const w = weight(s)
+        if (w < 0.002) continue
+        for (const o of slots) o.slot.visible = o === s
+        maskMat.color.setScalar(w)
+        renderer.render(scene, camera)
+      }
+      renderer.autoClear = true
+      slots.forEach((s, i) => {
+        s.slot.visible = vis[i]
+        s.shadow.visible = true
+      })
+      scene.overrideMaterial = null
+    }
+    blurPass(rtMask.texture, lw, lh, rtM1, 1.2, 0)
+    blurPass(rtM1.texture, lw, lh, rtM2, 0, 1.2)
+
+    renderer.setRenderTarget(null)
+    quad.material = compositeMat
+    quad.render(renderer)
+  }
+
+  const onVisibility = () => {
+    if (document.hidden) {
+      cancelAnimationFrame(raf)
+      raf = 0
+    } else if (!raf) {
+      clock.reset()
+      frame()
+    }
+  }
+  document.addEventListener("visibilitychange", onVisibility)
+
+  // ── start ──
+  const first = makeSlot(active, 0)
+  neighbours()
+  const ready = (async () => {
+    await first.pending
+    if (disposed) return
+    await renderer.compileAsync(scene, camera).catch(() => undefined)
+    frame()
+  })()
+
+  return {
+    ready,
+    setLayout: (l) => {
+      layout = l
+      resize()
+    },
+    go,
+    toggleOpen,
+    dispose: () => {
+      disposed = true
+      cancelAnimationFrame(raf)
+      window.clearTimeout(musicTimer)
+      document.removeEventListener("visibilitychange", onVisibility)
+      canvas.removeEventListener("pointerdown", onDown)
+      canvas.removeEventListener("pointermove", onMove)
+      canvas.removeEventListener("pointerup", onUp)
+      canvas.removeEventListener("pointercancel", onUp)
+      canvas.removeEventListener("lostpointercapture", onUp)
+      canvas.removeEventListener("pointerleave", onLeave)
+      window.removeEventListener("wheel", onWheel)
+      window.removeEventListener("keydown", onKey)
+      ro.disconnect()
+      for (const s of [...slots]) removeSlot(s)
+      for (const i of [...built.keys()]) disposeBuilt(i)
+      void Promise.allSettled([...cache.values()]).then((all) =>
+        all.forEach((r) => {
+          if (r.status === "fulfilled" && !built.size) r.value.textures.forEach((t) => t.dispose())
+        }),
+      )
+      profile.dispose?.()
+      blob.dispose()
+      for (const rt of [rtScene, rtA, rtB, rtMask, rtM1, rtM2]) rt.dispose()
+      blurMat.dispose()
+      compositeMat.dispose()
+      maskMat.dispose()
+      quad.dispose()
+      envTex.dispose()
+      pmrem.dispose()
+      renderer.dispose()
+      renderer.forceContextLoss()
+      canvas.remove()
+    },
+  }
+}
+
+export function webglSupport(): boolean {
+  try {
+    const c = document.createElement("canvas")
+    const gl = c.getContext("webgl2") || c.getContext("webgl")
+    if (!gl) return false
+    ;(gl as WebGLRenderingContext).getExtension("WEBGL_lose_context")?.loseContext()
+    return true
+  } catch {
+    return false
+  }
+}

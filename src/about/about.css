@@ -379,123 +379,6 @@
   transform: translateZ(0.5px);
 }
 
-/* Disc ---------------------------------------------------------------------
-   Radii as % of the diameter's half: hole 12.5%, hub to 27%, mirror band to
-   38%, print to 97.5%, clear lip to 100%. In a D-sized box "R%" of the
-   radius is R/2 % of the side, which is what radial-gradient(circle closest-side)
-   gives us directly. */
-.cd { position: absolute; left: 0; top: 0; }
-.cd-spin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  animation: cd-spin 42s linear infinite;
-}
-.c3d-item[data-active='true'] .cd-spin { animation-duration: 12s; }
-@keyframes cd-spin { to { transform: rotate(360deg); } }
-
-.cd-shadow, .cd-edge, .cd-clear, .cd-art, .cd-grooves, .cd-mirror, .cd-hub, .cd-iris, .cd-glint, .cd-rim {
-  position: absolute;
-  width: var(--d);
-  height: var(--d);
-  left: calc(var(--d) / -2);
-  top: calc(var(--d) / -2);
-  border-radius: 50%;
-}
-/* everything with a hole */
-.cd-edge, .cd-clear, .cd-art, .cd-grooves, .cd-mirror, .cd-hub, .cd-iris, .cd-glint {
-  -webkit-mask: radial-gradient(circle closest-side, transparent 0 12.3%, #000 12.6%);
-  mask: radial-gradient(circle closest-side, transparent 0 12.3%, #000 12.6%);
-}
-
-/* soft contact shadow under the disc */
-.cd-shadow {
-  background: radial-gradient(circle closest-side, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.07) 55%, rgba(0, 0, 0, 0) 100%);
-  transform: translateZ(calc(var(--d) * -0.09)) scale(1.04);
-}
-
-/* 1.2 mm of polycarbonate seen from the side */
-.cd-edge { background: #a9adb3; }
-.cd-edge-1 { transform: translateZ(-2.4px); background: #8f949b; }
-.cd-edge-2 { transform: translateZ(-1.6px); }
-.cd-edge-3 { transform: translateZ(-0.8px); background: #c8ccd1; }
-
-/* the clear disc itself: only visible as the lip and the hub */
-.cd-clear {
-  background: radial-gradient(circle closest-side,
-    rgba(255, 255, 255, 0) 0 96.6%,
-    rgba(244, 246, 249, 0.85) 97.4%,
-    rgba(196, 201, 208, 0.75) 99%,
-    rgba(150, 156, 164, 0.8) 100%);
-}
-
-.cd-art {
-  background-size: cover;
-  background-position: center;
-  -webkit-mask: radial-gradient(circle closest-side, transparent 0 37.6%, #000 38% 97.2%, transparent 97.5%);
-  mask: radial-gradient(circle closest-side, transparent 0 37.6%, #000 38% 97.2%, transparent 97.5%);
-}
-/* faint concentric print texture + inner/outer print edge */
-.cd-grooves {
-  background:
-    radial-gradient(circle closest-side, rgba(0, 0, 0, 0) 0 37.8%, rgba(0, 0, 0, 0.18) 38.2%, rgba(0, 0, 0, 0) 39.5%, rgba(0, 0, 0, 0) 96%, rgba(0, 0, 0, 0.16) 97.3%, rgba(0, 0, 0, 0) 97.5%),
-    repeating-radial-gradient(circle closest-side, rgba(255, 255, 255, 0.035) 0 0.35%, rgba(0, 0, 0, 0.03) 0.35% 0.7%);
-  transform: translateZ(0.2px);
-}
-
-/* mirror band: brushed metal that throws light as it turns */
-.cd-mirror {
-  background:
-    radial-gradient(circle closest-side, rgba(0, 0, 0, 0) 0 27%, rgba(120, 126, 134, 0.6) 27.3%, rgba(0, 0, 0, 0) 28.5%, rgba(0, 0, 0, 0) 36.8%, rgba(110, 116, 124, 0.5) 37.6%, rgba(0, 0, 0, 0) 38%),
-    repeating-radial-gradient(circle closest-side, rgba(255, 255, 255, 0.18) 0 0.5%, rgba(0, 0, 0, 0.05) 0.5% 1%),
-    conic-gradient(from 15deg, #c9cdd3, #f6f7f9 10%, #9ea4ac 22%, #e9ebee 34%, #b4b9c0 47%, #fbfcfd 58%, #a3a9b1 71%, #edf0f2 84%, #c9cdd3);
-  -webkit-mask: radial-gradient(circle closest-side, transparent 0 27%, #000 27.3% 37.8%, transparent 38%);
-  mask: radial-gradient(circle closest-side, transparent 0 27%, #000 27.3% 37.8%, transparent 38%);
-  transform: translateZ(0.25px);
-}
-
-/* clear hub with the raised stacking ring */
-.cd-hub {
-  background: radial-gradient(circle closest-side,
-    rgba(255, 255, 255, 0) 0 12.4%,
-    rgba(150, 156, 164, 0.75) 12.8%,
-    rgba(250, 251, 252, 0.95) 13.8%,
-    rgba(226, 230, 235, 0.6) 15.5%,
-    rgba(214, 219, 225, 0.42) 18%,
-    rgba(255, 255, 255, 0.9) 18.8%,
-    rgba(160, 166, 174, 0.7) 19.6%,
-    rgba(232, 235, 239, 0.5) 20.6%,
-    rgba(214, 219, 225, 0.38) 25%,
-    rgba(170, 176, 184, 0.6) 26.6%,
-    rgba(255, 255, 255, 0) 27.2%);
-  transform: translateZ(0.3px);
-}
-
-/* holographic light: rainbow sweep + a soft specular band, both still */
-.cd-iris {
-  pointer-events: none;
-  background:
-    conic-gradient(from 200deg,
-      rgba(255, 70, 170, 0) 0deg, rgba(255, 70, 170, 0.16) 18deg, rgba(255, 220, 80, 0.16) 34deg, rgba(80, 255, 210, 0.16) 50deg, rgba(80, 150, 255, 0.16) 66deg, rgba(190, 80, 255, 0) 86deg,
-      rgba(255, 70, 170, 0) 180deg, rgba(255, 70, 170, 0.12) 198deg, rgba(255, 220, 80, 0.12) 214deg, rgba(80, 255, 210, 0.12) 230deg, rgba(80, 150, 255, 0.12) 246deg, rgba(190, 80, 255, 0) 266deg);
-  transform: translateZ(0.6px);
-}
-.cd-glint {
-  pointer-events: none;
-  background:
-    linear-gradient(122deg, rgba(255, 255, 255, 0) 28%, rgba(255, 255, 255, 0.32) 44%, rgba(255, 255, 255, 0.06) 52%, rgba(255, 255, 255, 0) 60%),
-    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 45%);
-  transform: translateZ(0.7px);
-}
-.cd-rim {
-  pointer-events: none;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
-    inset 0 0 0 2px rgba(140, 146, 154, 0.45),
-    inset 0 0 22px rgba(0, 0, 0, 0.14);
-  transform: translateZ(0.8px);
-}
-
 /* Book --------------------------------------------------------------------- */
 .book { position: absolute; left: 0; top: 0; }
 .book-cover {
@@ -747,7 +630,7 @@
   .about-credit[data-anim='true'] .about-credit-line > span {
     animation: about-fade 250ms linear both !important;
   }
-  .rec-disc, .cd-spin { animation: none !important; }
+  .rec-disc { animation: none !important; }
   .about-view { transition-duration: 150ms; transform: none !important; filter: none !important; }
 }
 

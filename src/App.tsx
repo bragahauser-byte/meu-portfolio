@@ -1325,15 +1325,14 @@ const pathToProject: Record<string, ProjectId> = {
 const aboutViews: Record<string, AboutView> = {
   "/about": "about",
   "/about/albums": "albums",
-  "/about/screen": "films",
-  "/about/films": "films", // old link
+  "/about/screen": "about", // Screen was removed (dec/2026): old links land on About
+  "/about/films": "about",
   "/about/books": "books",
   "/about/games": "games",
 }
 const aboutToPath: Record<AboutView, string> = {
   about: "/about",
   albums: "/about/albums",
-  films: "/about/screen",
   books: "/about/books",
   games: "/about/games",
 }

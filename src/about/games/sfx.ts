@@ -36,6 +36,7 @@ export function unlockSfx() {
 
 export function setSfxMuted(m: boolean) {
   muted = m
+  if (m) stopNeedle(0.2)
 }
 
 function ready() {
@@ -144,4 +145,117 @@ export function discLift() {
   o.connect(g).connect(master!)
   o.start(at + 0.05)
   o.stop(at + 0.85)
+}
+
+// ── Albums and books ─────────────────────────────────────────────────────────
+//  · sleeve — the record sliding out of its card sleeve: a soft paper hiss.
+//  · page   — a page turning: a dry rustle that brightens, then a light flap.
+//  · needle — the turntable recording (public/about/albums/needle.mp3), played
+//             quietly through a warm low-pass so it sits under the song.
+
+export function sleeveSlide(out = true) {
+  const c = ready()
+  if (!c) return
+  const at = c.currentTime + 0.01
+  const dur = 0.75
+  const src = c.createBufferSource()
+  src.buffer = noise
+  const f = c.createBiquadFilter()
+  f.type = "bandpass"
+  f.Q.value = 0.7
+  f.frequency.setValueAtTime(out ? 900 : 1400, at)
+  f.frequency.exponentialRampToValueAtTime(out ? 1600 : 800, at + dur)
+  const lp = c.createBiquadFilter()
+  lp.type = "lowpass"
+  lp.frequency.value = 2600
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(0.05, at + 0.12)
+  g.gain.setValueAtTime(0.05, at + dur * 0.6)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  src.connect(f).connect(lp).connect(g).connect(master!)
+  src.start(at, Math.random() * 0.3)
+  src.stop(at + dur + 0.05)
+}
+
+export function pageTurn(dir = 1) {
+  const c = ready()
+  if (!c) return
+  const at = c.currentTime + 0.01
+  const dur = 0.42
+  const src = c.createBufferSource()
+  src.buffer = noise
+  const f = c.createBiquadFilter()
+  f.type = "bandpass"
+  f.Q.value = 0.6
+  f.frequency.setValueAtTime(1800, at)
+  f.frequency.exponentialRampToValueAtTime(4200, at + dur * 0.5)
+  f.frequency.exponentialRampToValueAtTime(2200, at + dur)
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(0.045, at + dur * 0.35)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur)
+  const p = c.createStereoPanner()
+  p.pan.setValueAtTime(0.25 * dir, at)
+  p.pan.linearRampToValueAtTime(-0.25 * dir, at + dur)
+  src.connect(f).connect(g).connect(p).connect(master!)
+  src.start(at, Math.random() * 0.5)
+  src.stop(at + dur + 0.05)
+  burst(c, at + dur * 0.82, { freq: 380, q: 0.7, dur: 0.09, gain: 0.05, type: "lowpass" })
+}
+
+let needleBuf: Promise<AudioBuffer | null> | null = null
+let needleNode: { src: AudioBufferSourceNode; g: GainNode } | null = null
+
+function needleBuffer(url: string) {
+  const c = audio()
+  if (!c) return Promise.resolve(null)
+  needleBuf ??= fetch(url)
+    .then((r) => r.arrayBuffer())
+    .then((b) => c.decodeAudioData(b))
+    .catch(() => null)
+  return needleBuf
+}
+
+export function preloadNeedle(url: string) {
+  void needleBuffer(url)
+}
+
+export function needleDrop(url: string, volume = 0.2) {
+  stopNeedle(0.15)
+  void needleBuffer(url).then((buf) => {
+    const c = ready()
+    if (!c || !buf) return
+    const at = c.currentTime + 0.01
+    const src = c.createBufferSource()
+    src.buffer = buf
+    const lp = c.createBiquadFilter()
+    lp.type = "lowpass"
+    lp.frequency.value = 3400
+    lp.Q.value = 0.5
+    const hs = c.createBiquadFilter()
+    hs.type = "lowshelf"
+    hs.frequency.value = 220
+    hs.gain.value = 3
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, at)
+    g.gain.exponentialRampToValueAtTime(volume, at + 0.08)
+    src.connect(lp).connect(hs).connect(g).connect(master!)
+    src.start(at)
+    needleNode = { src, g }
+    src.onended = () => {
+      if (needleNode?.src === src) needleNode = null
+    }
+  })
+}
+
+export function stopNeedle(fade = 0.4) {
+  const n = needleNode
+  if (!n || !ctx) return
+  needleNode = null
+  const at = ctx.currentTime
+  n.g.gain.cancelScheduledValues(at)
+  n.g.gain.setValueAtTime(Math.max(0.0001, n.g.gain.value), at)
+  n.g.gain.exponentialRampToValueAtTime(0.0001, at + fade)
+  n.src.stop(at + fade + 0.02)
 }
