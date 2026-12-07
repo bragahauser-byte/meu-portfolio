@@ -47,6 +47,35 @@ export type Rig = {
   dispose?: () => void
 }
 
+// Does createImageBitmap honour imageOrientation: "flipY"? (checked once:
+// red on top of blue, flipped, must read blue first)
+let flipCheck: Promise<boolean> | null = null
+const bitmapFlipWorks = () =>
+  (flipCheck ??= (async () => {
+    try {
+      if (typeof createImageBitmap === "undefined") return false
+      const c = document.createElement("canvas")
+      c.width = 1
+      c.height = 2
+      const x = c.getContext("2d")!
+      x.fillStyle = "#f00"
+      x.fillRect(0, 0, 1, 1)
+      x.fillStyle = "#00f"
+      x.fillRect(0, 1, 1, 1)
+      const b = await createImageBitmap(c, { imageOrientation: "flipY" })
+      const o = document.createElement("canvas")
+      o.width = 1
+      o.height = 2
+      const ox = o.getContext("2d", { willReadFrequently: true })!
+      ox.drawImage(b, 0, 0)
+      b.close()
+      const p = ox.getImageData(0, 0, 1, 1).data
+      return p[2] > 200 && p[0] < 50
+    } catch {
+      return false
+    }
+  })())
+
 export type Built = { rig: Rig; textures: THREE.Texture[] }
 
 export type BuildContext = {
@@ -230,7 +259,9 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
 
   // ── renderer ──
   const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "high-performance" })
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.75)
+  // pixel density: at most 1.75, and lowered (never below 1) when the device
+  // cannot hold the frame rate — see `adapt` in the frame loop
+  let dpr = Math.min(window.devicePixelRatio || 1, 1.75)
   renderer.setPixelRatio(dpr)
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -347,18 +378,70 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const cache = new Map<number, Promise<Built>>()
   const built = new Map<number, Built>()
 
-  const loadTex = (url: string) =>
-    loader.loadAsync(url).then((t) => {
-      t.colorSpace = THREE.SRGBColorSpace
-      t.anisotropy = aniso
-      return t
+  // Covers and scans: decoded off the main thread into a bitmap that is
+  // already upside down (what WebGL wants), so the upload is a straight copy.
+  // An HTMLImageElement with flipY costs a CPU flip on every upload, 20–40 ms
+  // for a cover — a dropped frame each time a new object comes in. Browsers
+  // that cannot flip while decoding get the image loader, as before.
+  const loadTex = async (url: string) => {
+    if (await bitmapFlipWorks()) {
+      try {
+        const blob = await (await fetch(url)).blob()
+        const bmp = await createImageBitmap(blob, { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" })
+        const t = new THREE.Texture(bmp)
+        t.flipY = false
+        t.colorSpace = THREE.SRGBColorSpace
+        t.anisotropy = aniso
+        t.needsUpdate = true
+        t.addEventListener("dispose", () => bmp.close())
+        return t
+      } catch {
+        // fall through to the image loader
+      }
+    }
+    const t = await loader.loadAsync(url)
+    await (t.image as HTMLImageElement).decode?.().catch(() => undefined)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = aniso
+    return t
+  }
+
+  // Before an object first shows up, get its GPU work out of the way so the
+  // frame it appears in does not stall: shaders compile in parallel where the
+  // browser supports it (KHR_parallel_shader_compile), and textures go up one
+  // per frame instead of all at once.
+  const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
+  // Compile for the target the scene is really drawn into (rtScene): three
+  // picks tone mapping and colour space from the current render target, so
+  // compiling against the canvas would build shader variants never used.
+  const precompile = (root: THREE.Object3D, target: THREE.Scene | null) => {
+    const prev = renderer.getRenderTarget()
+    renderer.setRenderTarget(rtScene)
+    const p = renderer.compileAsync(root, camera, target).catch(() => undefined)
+    renderer.setRenderTarget(prev)
+    return p
+  }
+  const warm = async (index: number, b: Built) => {
+    await precompile(b.rig.root, scene)
+    const seen = new Set<THREE.Texture>()
+    b.rig.root.traverse((o) => {
+      const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
+      for (const m of Array.isArray(mat) ? mat : mat ? [mat] : [])
+        for (const v of Object.values(m)) if (v instanceof THREE.Texture) seen.add(v)
     })
+    for (const t of seen) {
+      if (disposed || built.get(index) !== b) return
+      renderer.initTexture(t)
+      await nextFrame()
+    }
+  }
 
   const build = (index: number): Promise<Built> => {
     const hit = cache.get(index)
     if (hit) return hit
-    const p = profile.build(index, { loadTex, keyDir, renderer }).then((b) => {
+    const p = profile.build(index, { loadTex, keyDir, renderer }).then(async (b) => {
       built.set(index, b)
+      await warm(index, b)
       return b
     })
     cache.set(index, p)
@@ -848,12 +931,35 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     ;(s.shadow.material as THREE.MeshBasicMaterial).opacity = (0.26 - bob * 0.012 - 0.03 * o) * (1 - 0.65 * Math.min(1, ak))
   }
 
+  // Adaptive resolution: if frames keep running long (a slow phone, a weak
+  // GPU), render fewer pixels, a step at a time down to 1×. Only steps down,
+  // and only from steady frames (not the ones that load a new object).
+  let slowFor = 0
+  let settle = 2
+  const adapt = (raw: number) => {
+    if (settle > 0) {
+      settle -= raw
+      return
+    }
+    if (raw > 0.25) return // a hitch (loading, tab switch), not a steady pace
+    slowFor = raw > 1 / 40 ? slowFor + raw : Math.max(0, slowFor - raw * 0.5)
+    if (slowFor > 1.2 && dpr > 1) {
+      dpr = Math.max(1, dpr - 0.25)
+      renderer.setPixelRatio(dpr)
+      resize()
+      slowFor = 0
+      settle = 1
+    }
+  }
+
   const frame = () => {
     raf = requestAnimationFrame(frame)
     if (disposed) return
     clock.update()
-    const dt = Math.min(0.05, clock.getDelta())
+    const raw = clock.getDelta()
+    const dt = Math.min(0.05, raw)
     dtFrame = dt
+    adapt(raw)
     elapsed += dt
     const s0 = front()
 
@@ -975,6 +1081,8 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       const vis = slots.map((s) => s.slot.visible)
       for (const s of slots) s.shadow.visible = false
       renderer.autoClear = false
+      // the main pass already updated every matrix this frame
+      scene.matrixWorldAutoUpdate = false
       for (const s of slots) {
         const w = weight(s)
         if (w < 0.002) continue
@@ -983,6 +1091,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
         renderer.render(scene, camera)
       }
       renderer.autoClear = true
+      scene.matrixWorldAutoUpdate = true
       slots.forEach((s, i) => {
         s.slot.visible = vis[i]
         s.shadow.visible = true
@@ -1014,7 +1123,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const ready = (async () => {
     await first.pending
     if (disposed) return
-    await renderer.compileAsync(scene, camera).catch(() => undefined)
+    await precompile(scene, null)
     frame()
   })()
 

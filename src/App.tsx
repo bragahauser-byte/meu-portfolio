@@ -79,6 +79,7 @@ import imgSnd3 from "@/imports/Soundroom/03.webp"
 import imgSnd4 from "@/imports/Soundroom/04.webp"
 import imgSnd5 from "@/imports/Soundroom/05.webp"
 import imgSnd6 from "@/imports/Soundroom/06.webp"
+import { responsive } from "./responsive"
 
 // ── Types & data ──────────────────────────────────────────────────────────────
 type ProjectId = "playstation" | "decolar" | "aviva" | "metro" | "soundroom"
@@ -608,7 +609,14 @@ function useHomeEntrance(heroRef: RefObject<HTMLElement | null>, hold: boolean) 
       document.fonts?.ready,
     ]).catch(() => undefined)
 
+    // the same candidate the carousel <img> will pick (srcset + sizes), so
+    // this warms the cache instead of downloading the full-size original
     const firstImage = new Image()
+    const firstSet = responsive(carouselItems[0].img)
+    if (firstSet.srcSet) {
+      firstImage.sizes = firstSet.sizes
+      firstImage.srcset = firstSet.srcSet
+    }
     firstImage.src = carouselItems[0].img
     const imageReady = firstImage.decode().catch(() => undefined)
 
@@ -724,7 +732,15 @@ function HomePage({
     const rect = panelRef.current?.getBoundingClientRect()
     onOpenProject(
       activeProject,
-      rect ? { rect, img: carouselItems[idx].img } : undefined,
+      rect
+        ? {
+            rect,
+            // the size this screen already has (srcset), not the original
+            img:
+              panelRef.current?.querySelector<HTMLImageElement>('img[data-active="true"]')?.currentSrc ||
+              carouselItems[idx].img,
+          }
+        : undefined,
     )
   }
 
@@ -817,6 +833,8 @@ function HomePage({
               return (
                 <Fragment key={i}>
                   <img
+                    // srcset before src, or some browsers start fetching the original
+                    {...responsive(item.img)}
                     src={item.img}
                     alt=""
                     loading={i === 0 ? "eager" : "lazy"}
@@ -885,6 +903,8 @@ function HomePage({
             onClick={() => onOpenProject(item.project)}
           >
             <img
+              // srcset before src, or some browsers start fetching the original
+              {...responsive(item.img)}
               src={item.img}
               alt=""
               loading={i < 2 ? "eager" : "lazy"}
@@ -1089,6 +1109,8 @@ function ProjectPage({
               className="relative w-full aspect-[4/3] rounded-[12px] overflow-hidden"
             >
               <img
+                // srcset before src, or some browsers start fetching the original
+                {...responsive(img)}
                 src={img}
                 alt=""
                 loading={i === 0 ? "eager" : "lazy"}
@@ -1177,6 +1199,8 @@ function ProjectPage({
                 style={{ height: "calc(100vh - 64px)" }}
               >
                 <img
+                  // srcset before src, or some browsers start fetching the original
+                  {...responsive(img)}
                   src={img}
                   alt=""
                   data-project-media={i}

@@ -22,7 +22,7 @@ export function gamesProfile(items: Favorite[]): Profile {
   return {
     refH: 190, // mm: a DVD case; Blu-ray cases (170 mm) stand visibly shorter
     refW: 136,
-    shared: [wear.grime, wear.scuffs, wear.pebble, wear.sleeve, wear.creases, sleeveTexture()],
+    shared: [...wear.all(), sleeveTexture()],
     build: async (index, { loadTex, keyDir }) => {
       const g = items[index].game!
       const [wrap, ...labels] = await Promise.all([loadTex(g.wrap), ...g.discs.map(loadTex)])

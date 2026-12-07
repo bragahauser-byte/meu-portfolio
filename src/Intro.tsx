@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react"
 import type { CSSProperties } from "react"
 import "./intro.css"
+import { responsive } from "./responsive"
 
 // ── Opening sequence ─────────────────────────────────────────────────────────
 // Plays once per session while the site actually loads (fonts + home images).
@@ -22,10 +23,17 @@ const phrase = "If it doesn't make someone's life a little easier, what's the po
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
+// loads the candidate the page's <img> will pick for this screen (srcset),
+// so it fills the cache instead of fetching a full-size original
 function preload(src: string) {
   return new Promise<void>((resolve) => {
     const img = new Image()
     img.onload = img.onerror = () => resolve()
+    const set = responsive(src)
+    if (set.srcSet) {
+      img.sizes = set.sizes
+      img.srcset = set.srcSet
+    }
     img.src = src
   })
 }

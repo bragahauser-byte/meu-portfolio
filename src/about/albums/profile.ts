@@ -4,6 +4,7 @@ import type { Favorite } from "../data"
 import type { Profile, StageItem } from "../stage/stage"
 import { needleDrop, preloadNeedle, sleeveSlide, stopNeedle } from "../games/sfx"
 import { hash } from "./aging"
+import { recordMaps } from "./maps"
 import { buildRecord } from "./record"
 
 // Albums: records in their sleeves. A click slides the disc out, it starts
@@ -28,23 +29,20 @@ export function albumsProfile(items: Favorite[]): Profile {
   return {
     refH: 314,
     refW: 314,
-    build: async (index, { loadTex, renderer }) => {
+    build: async (index, { renderer }) => {
       const it = items[index]
       const v = it.vinyl!
-      const [front, back, label] = await Promise.all([loadTex(v.front), loadTex(v.back), loadTex(v.label)])
-      // the scans only feed the aging canvases; they are never uploaded
-      const imgs = { front: front.image, back: back.image, label: label.image }
-      const built = buildRecord(imgs, {
-        age: ageOf(v.year),
-        seed: hash(it.slug),
+      const seed = hash(it.slug)
+      const age = ageOf(v.year)
+      // the scans only feed the aging maps (drawn off the main thread when it can)
+      const maps = await recordMaps({ front: v.front, back: v.back, label: v.label, age, seed, disc: v.disc })
+      return buildRecord(maps, {
+        age,
+        seed,
         disc: v.disc,
         edge: new THREE.Color(it.edge),
         aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
       })
-      front.dispose()
-      back.dispose()
-      label.dispose()
-      return built
     },
     open: {
       dur: 1.9,

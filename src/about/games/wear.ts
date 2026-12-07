@@ -264,10 +264,37 @@ export type Wear = {
   pebble: THREE.Texture
   sleeve: THREE.Texture
   creases: THREE.Texture
+  // the same maps repeating once every `size` mm (extruded parts use their mm
+  // coordinates as UVs); made once and shared by every case
+  tile: (t: THREE.Texture, size: number) => THREE.Texture
+  all: () => THREE.Texture[]
   dispose: () => void
 }
 
+// Tilings the case models use (map → sizes in mm). Every clone is made here,
+// up front: in three.js a clone marks the shared image as changed, so making
+// one per case re-uploaded every wear map (with mipmaps) for each new case.
+const TILES = { grime: [140, 180], scuffs: [220, 260], pebble: [60] } as const
+
 export function createWear(): Wear {
   const w = { grime: grime(), scuffs: scuffs(), pebble: pebble(), sleeve: sleeveScratches(), creases: creases() }
-  return { ...w, dispose: () => Object.values(w).forEach((t) => t.dispose()) }
+  const tiles = new Map<THREE.Texture, Map<number, THREE.Texture>>()
+  for (const [k, sizes] of Object.entries(TILES)) {
+    const t = w[k as keyof typeof TILES]
+    const m = new Map<number, THREE.Texture>()
+    for (const s of sizes) {
+      const c = t.clone()
+      c.repeat.set(1 / s, 1 / s)
+      m.set(s, c)
+    }
+    tiles.set(t, m)
+  }
+  const tile = (t: THREE.Texture, size: number) => {
+    const c = tiles.get(t)?.get(size)
+    if (!c) throw new Error(`wear tile ${size} mm not prepared`)
+    return c
+  }
+  const clones = [...tiles.values()].flatMap((m) => [...m.values()])
+  const all = () => [...Object.values(w), ...clones]
+  return { ...w, tile, all, dispose: () => all().forEach((t) => t.dispose()) }
 }

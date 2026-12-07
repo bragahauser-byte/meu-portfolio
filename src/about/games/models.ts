@@ -418,14 +418,6 @@ export function disposeSleeveTexture() {
   filmTex = null
 }
 
-// Wear textures are sized for millimetre UVs (extruded parts use their mm
-// coordinates as UVs), so a clone repeats once every ~140 mm.
-const mm = (t: THREE.Texture, size = 140) => {
-  const c = t.clone()
-  c.repeat.set(1 / size, 1 / size)
-  c.needsUpdate = true
-  return c
-}
 
 function materials(spec: CaseSpec, wrap: THREE.Texture, wear?: Wear): Mats {
   const translucent = spec.opacity < 1
@@ -442,10 +434,10 @@ function materials(spec: CaseSpec, wrap: THREE.Texture, wear?: Wear): Mats {
   if (wear) {
     // handled plastic: smudges and hairlines in the colour, rougher scratch
     // strokes, and the fine moulded stipple of Amaray cases
-    shell.map = mm(wear.grime)
-    shell.roughnessMap = mm(wear.scuffs, 220)
+    shell.map = wear.tile(wear.grime, 140)
+    shell.roughnessMap = wear.tile(wear.scuffs, 220)
     shell.clearcoatRoughnessMap = shell.roughnessMap
-    shell.bumpMap = mm(wear.pebble, 60)
+    shell.bumpMap = wear.tile(wear.pebble, 60)
     shell.bumpScale = translucent ? 0.25 : 0.6
     shell.color.multiplyScalar(1.06)
   }
@@ -457,9 +449,9 @@ function materials(spec: CaseSpec, wrap: THREE.Texture, wear?: Wear): Mats {
     clearcoatRoughness: 0.25,
   })
   if (wear) {
-    panel.map = mm(wear.grime, 180)
-    panel.roughnessMap = mm(wear.scuffs, 260)
-    panel.bumpMap = mm(wear.pebble, 60)
+    panel.map = wear.tile(wear.grime, 180)
+    panel.roughnessMap = wear.tile(wear.scuffs, 260)
+    panel.bumpMap = wear.tile(wear.pebble, 60)
     panel.bumpScale = 0.4
   }
   const lift = (c: number[]) => c.map((v) => Math.min(1, v)) as [number, number, number]

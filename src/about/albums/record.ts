@@ -2,7 +2,8 @@ import * as THREE from "three"
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
 import type { Rig } from "../stage/stage"
 import type { VinylColor } from "../data"
-import { ageLabel, ageSleeve, canvas, DISC_R, LABEL_R, vinylMaps } from "./aging"
+import { canvas, DISC_R, LABEL_R } from "./aging"
+import type { RecordMaps, TexSource } from "./maps"
 
 // ── A 12" record in its sleeve ───────────────────────────────────────────────
 // Sleeve: 314 × 314 mm card, 3.2 mm thick, open on the right. Its printed
@@ -39,8 +40,11 @@ const REST_X = W * 0.64 // where it settles: over the right third of the cover
 const TILT = 0.13 // rad: the near edge tips up to clear the corner
 const RPM = (33.333 / 60) * Math.PI * 2
 
-const tex = (c: HTMLCanvasElement, srgb: boolean, aniso: number) => {
+const tex = (c: TexSource, srgb: boolean, aniso: number) => {
   const t = new THREE.CanvasTexture(c)
+  // bitmaps from the maps worker arrive already flipped (WebGL ignores
+  // UNPACK_FLIP_Y for ImageBitmap in some browsers)
+  if (typeof ImageBitmap !== "undefined" && c instanceof ImageBitmap) t.flipY = false
   if (srgb) t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = aniso
   return t
@@ -72,19 +76,14 @@ function edgeTexture(color: THREE.Color, open: boolean) {
   return c
 }
 
-export type RecordAssets = {
-  front: HTMLImageElement | ImageBitmap
-  back: HTMLImageElement | ImageBitmap
-  label: HTMLImageElement | ImageBitmap
-}
 
 export function buildRecord(
-  assets: RecordAssets,
+  maps: RecordMaps,
   opts: { age: number; seed: number; disc: VinylColor; edge: THREE.Color; aniso: number },
 ): { rig: Rig; textures: THREE.Texture[] } {
   const { age, seed, disc, aniso } = opts
   const textures: THREE.Texture[] = []
-  const T_ = (c: HTMLCanvasElement, srgb = false) => {
+  const T_ = (c: TexSource, srgb = false) => {
     const t = tex(c, srgb, aniso)
     textures.push(t)
     return t
@@ -92,8 +91,8 @@ export function buildRecord(
   const root = new THREE.Group()
 
   // ── sleeve ──
-  const fm = ageSleeve(assets.front, age, seed, "front")
-  const bm = ageSleeve(assets.back, age, seed, "back")
+  const fm = maps.front
+  const bm = maps.back
   const face = (m: typeof fm) =>
     new THREE.MeshStandardMaterial({
       map: T_(m.map, true),
@@ -115,7 +114,7 @@ export function buildRecord(
   const body = new THREE.Group() // spins
   discGroup.add(body)
   root.add(discGroup)
-  const vm = vinylMaps(seed, age, disc)
+  const vm = maps.vinyl
   const coloured = !!disc.color
   const vinylMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
@@ -151,7 +150,7 @@ export function buildRecord(
   rim.rotation.x = Math.PI / 2
   body.add(top, bottom, rim)
 
-  const labelTex = T_(ageLabel(assets.label, age, seed), true)
+  const labelTex = T_(maps.label, true)
   const labelMat = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.82, metalness: 0 })
   const labelGeo = planarUV(new THREE.RingGeometry(HOLE, LABEL_R, 128, 1), LABEL_R)
   const lt = new THREE.Mesh(labelGeo, labelMat)

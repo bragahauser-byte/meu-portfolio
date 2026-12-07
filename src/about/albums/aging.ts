@@ -67,6 +67,13 @@ export function makeNoise(seed: number) {
 }
 
 export const canvas = (w: number, h = w) => {
+  // in the maps worker there is no document: the same drawing code runs on an
+  // OffscreenCanvas, whose 2D context has the same API for everything used here
+  if (typeof document === "undefined") {
+    const o = new OffscreenCanvas(w, h)
+    const ox = o.getContext("2d", { willReadFrequently: true })!
+    return [o as unknown as HTMLCanvasElement, ox as unknown as CanvasRenderingContext2D] as const
+  }
   const c = document.createElement("canvas")
   c.width = w
   c.height = h
