@@ -247,6 +247,55 @@ function blobTexture() {
   return new THREE.CanvasTexture(c)
 }
 
+// One WebGL renderer for the whole visit. Albums, Books and Games used to make
+// (and throw away) their own context: every entry rebuilt the reflection
+// environment (PMREM, ~70 ms on a fast phone), recompiled every shader and
+// re-uploaded every texture. Kept here, the next stage starts warm. A stage
+// that opens while another still holds it gets a renderer of its own.
+type Hub = { renderer: THREE.WebGLRenderer; env: THREE.Texture | null; busy: boolean }
+let hub: Hub | null = null
+function makeRenderer() {
+  const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "high-performance" })
+  renderer.setClearColor(0x000000, 0)
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.toneMapping = THREE.NeutralToneMapping
+  renderer.toneMappingExposure = 1.02
+  renderer.domElement.className = "games-canvas"
+  return renderer
+}
+function takeHub(): { hub: Hub; shared: boolean } {
+  if (hub && !hub.busy && !hub.renderer.getContext().isContextLost()) {
+    hub.busy = true
+    return { hub, shared: true }
+  }
+  const own: Hub = { renderer: makeRenderer(), env: null, busy: true }
+  if (!hub || hub.renderer.getContext().isContextLost()) {
+    hub = own
+    const r = own.renderer
+    r.domElement.addEventListener("webglcontextlost", () => {
+      if (hub?.renderer === r) hub = null
+    })
+    return { hub: own, shared: true }
+  }
+  return { hub: own, shared: false }
+}
+const envFor = (h: Hub) => {
+  if (!h.env) {
+    const pmrem = new THREE.PMREMGenerator(h.renderer)
+    h.env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    pmrem.dispose()
+  }
+  return h.env
+}
+
+/** make the shared renderer and its environment ahead of time (idle, on About) */
+export function prewarmRenderer() {
+  if (hub && !hub.renderer.getContext().isContextLost()) return
+  const { hub: h } = takeHub()
+  envFor(h)
+  h.busy = false
+}
+
 export function createObjectStage(opts: StageOptions): ObjectStage {
   const { container, items, reducedMotion, profile } = opts
   const H_REF = profile.refH
@@ -258,17 +307,13 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   let disposed = false
 
   // ── renderer ──
-  const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "high-performance" })
+  const held = takeHub()
+  const renderer = held.hub.renderer
   // pixel density: at most 1.75, and lowered (never below 1) when the device
   // cannot hold the frame rate — see `adapt` in the frame loop
   let dpr = Math.min(window.devicePixelRatio || 1, 1.75)
   renderer.setPixelRatio(dpr)
-  renderer.setClearColor(0x000000, 0)
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.NeutralToneMapping
-  renderer.toneMappingExposure = 1.02
   const canvas = renderer.domElement
-  canvas.className = "games-canvas"
   container.appendChild(canvas)
   const ST = profile.states ?? { closed: "closed", opening: "opening", open: "open", playing: "playing", closing: "closing" }
   const setState = (k: keyof typeof ST) => {
@@ -277,9 +322,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   setState("closed")
 
   const scene = new THREE.Scene()
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-  scene.environment = envTex
+  scene.environment = envFor(held.hub)
   scene.environmentIntensity = 0.45
   scene.environmentRotation.set(0.5, 2.4, 0)
   const keyDir = new THREE.Vector3(-180, 260, 420).normalize()
@@ -422,7 +465,18 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     return p
   }
   const warm = async (index: number, b: Built) => {
-    await precompile(b.rig.root, scene)
+    // three compiles only what is visible; parts that appear on opening (book
+    // leaves, the disc's shade) would otherwise compile in the opening frame
+    const hidden: THREE.Object3D[] = []
+    b.rig.root.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o)
+        o.visible = true
+      }
+    })
+    const compiled = precompile(b.rig.root, scene)
+    for (const o of hidden) o.visible = false
+    await compiled
     const seen = new Set<THREE.Texture>()
     b.rig.root.traverse((o) => {
       const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
@@ -436,10 +490,19 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     }
   }
 
+  // Builds run one after another with a frame between them, the one the
+  // visitor is looking at first: several at once used to land their
+  // canvases and geometry in the same frame.
+  let queue: Promise<unknown> = Promise.resolve()
+  const serial = <T,>(job: () => Promise<T>): Promise<T> => {
+    const run = queue.then(nextFrame).then(job)
+    queue = run.catch(() => undefined)
+    return run
+  }
   const build = (index: number): Promise<Built> => {
     const hit = cache.get(index)
     if (hit) return hit
-    const p = profile.build(index, { loadTex, keyDir, renderer }).then(async (b) => {
+    const p = serial(() => (disposed ? Promise.reject(new Error("disposed")) : profile.build(index, { loadTex, keyDir, renderer }))).then(async (b) => {
       built.set(index, b)
       await warm(index, b)
       return b
@@ -457,11 +520,11 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     b.rig.dispose?.()
     b.rig.root.traverse((o) => {
       const m = o as THREE.Mesh
-      m.geometry?.dispose()
+      if (!m.geometry?.userData.shared) m.geometry?.dispose()
       const mat = m.material as THREE.Material | THREE.Material[] | undefined
       for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) {
         // only the per-case clones: shared textures stay for the other cases
-        for (const v of Object.values(x)) if (v instanceof THREE.Texture && !shared.has(v) && !b.textures.includes(v)) v.dispose()
+        for (const v of Object.values(x)) if (v instanceof THREE.Texture && !shared.has(v) && !v.userData.shared && !b.textures.includes(v)) v.dispose()
         x.dispose()
       }
     })
@@ -1163,11 +1226,16 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       compositeMat.dispose()
       maskMat.dispose()
       quad.dispose()
-      envTex.dispose()
-      pmrem.dispose()
-      renderer.dispose()
-      renderer.forceContextLoss()
       canvas.remove()
+      if (held.shared) {
+        // keep the context, its programs and the environment for the next stage
+        renderer.setRenderTarget(null)
+        held.hub.busy = false
+      } else {
+        held.hub.env?.dispose()
+        renderer.dispose()
+        renderer.forceContextLoss()
+      }
     },
   }
 }

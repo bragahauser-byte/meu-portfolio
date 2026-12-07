@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import type { Rig } from "../stage/stage"
 import { canvas, hash, makeNoise, rng } from "../albums/aging"
+import { noiseAsync, putNoise } from "./noise"
 import { pageTurn } from "../games/sfx"
 
 // ── A book at its real size ──────────────────────────────────────────────────
@@ -124,24 +125,15 @@ function stripes(w: number, h: number, vertical: boolean, seed: number, base: st
   return c
 }
 
-function spineCanvas(spec: BookSpec, seed: number) {
+async function spineCanvas(spec: BookSpec, seed: number) {
   const k = 6 // px per mm
   const W = Math.max(8, Math.round(spec.d * k))
   const H = Math.round(spec.h * k)
   const [c, x] = canvas(W, H)
-  x.fillStyle = `#${spec.edge.getHexString()}`
-  x.fillRect(0, 0, W, H)
-  const N = makeNoise(seed)
-  const id = x.getImageData(0, 0, W, H)
-  for (let j = 0; j < H; j++)
-    for (let i = 0; i < W; i++) {
-      const g = (N.n(i * 0.6, j * 0.6) - 0.5) * 10
-      const kk = (j * W + i) * 4
-      id.data[kk] += g
-      id.data[kk + 1] += g
-      id.data[kk + 2] += g
-    }
-  x.putImageData(id, 0, 0)
+  // the board's colour (the same sRGB hex the canvas used to be filled with) with grain
+  const hex = parseInt(spec.edge.getHexString(), 16)
+  const rgb: [number, number, number] = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]
+  putNoise(x, await noiseAsync({ w: W, h: H, rgb, seed, scale: 0.6, grain: 10 }), W, H)
   const lum = spec.edge.r * 0.3 + spec.edge.g * 0.59 + spec.edge.b * 0.11
   x.fillStyle = lum > 0.55 ? "rgba(20,18,16,0.9)" : "rgba(250,248,242,0.92)"
   // reads top to bottom (English spines)
@@ -166,21 +158,9 @@ function spineCanvas(spec: BookSpec, seed: number) {
   return c
 }
 
-function plainCanvas(color: THREE.Color, seed: number, size = 256, grain = 8) {
+async function plainCanvas(color: THREE.Color, seed: number, size = 256, grain = 8) {
   const [c, x] = canvas(size)
-  const N = makeNoise(seed)
-  const id = x.createImageData(size, size)
-  const [R, G, B] = [color.r * 255, color.g * 255, color.b * 255]
-  for (let j = 0; j < size; j++)
-    for (let i = 0; i < size; i++) {
-      const k = (j * size + i) * 4
-      const g = (N.n(i * 0.5, j * 0.5) - 0.5) * grain
-      id.data[k] = R + g
-      id.data[k + 1] = G + g
-      id.data[k + 2] = B + g
-      id.data[k + 3] = 255
-    }
-  x.putImageData(id, 0, 0)
+  putNoise(x, await noiseAsync({ w: size, h: size, rgb: [color.r * 255, color.g * 255, color.b * 255], seed, scale: 0.5, grain }), size, size)
   return c
 }
 
@@ -213,11 +193,11 @@ function dominant(img: CanvasImageSource | undefined, fallback: THREE.Color) {
   }
 }
 
-function backCanvas(color: THREE.Color, w: number, h: number, seed: number) {
+async function backCanvas(color: THREE.Color, w: number, h: number, seed: number) {
   const W = 512
   const H = Math.round((W * h) / w)
   const [c, x] = canvas(W, H)
-  const base = plainCanvas(color, seed, 256, 7)
+  const base = await plainCanvas(color, seed, 256, 7)
   x.drawImage(base, 0, 0, W, H)
   // barcode box, lower right, as on the back of a trade book
   const bw = W * 0.26
@@ -238,13 +218,17 @@ function backCanvas(color: THREE.Color, w: number, h: number, seed: number) {
   return c
 }
 
-export function buildBook(
+export async function buildBook(
   spec: BookSpec,
   cover: THREE.Texture,
   loadTex: (url: string) => Promise<THREE.Texture>,
   aniso: number,
-): { rig: Rig; textures: THREE.Texture[] } {
+): Promise<{ rig: Rig; textures: THREE.Texture[] }> {
   const seed = hash(spec.title)
+  const [backC, spineC] = await Promise.all([backCanvasFor(), spineCanvas(spec, seed)])
+  function backCanvasFor() {
+    return backCanvas(dominant(cover.image as CanvasImageSource | undefined, spec.tone), spec.w, spec.h, seed)
+  }
   const textures: THREE.Texture[] = [cover]
   const ct = (c: HTMLCanvasElement, srgb = true) => {
     const t = new THREE.CanvasTexture(c)
@@ -270,10 +254,9 @@ export function buildBook(
   const boardEdge = new THREE.MeshStandardMaterial({ color: spec.edge.clone().multiplyScalar(0.85), roughness: 0.8 })
   const coverMat = new THREE.MeshPhysicalMaterial({ map: cover, roughness: hard ? 0.62 : 0.5, clearcoat: hard ? 0.05 : 0.25, clearcoatRoughness: 0.5 })
   const insideMat = new THREE.MeshStandardMaterial({ map: placeholder(), color: hard ? spec.tone.clone().lerp(paper, 0.55) : paper.clone(), roughness: 0.9 })
-  const backColor = dominant(cover.image as CanvasImageSource | undefined, spec.tone)
-  const backMat = new THREE.MeshPhysicalMaterial({ map: ct(backCanvas(backColor, w, h, seed)), roughness: hard ? 0.62 : 0.5, clearcoat: hard ? 0.05 : 0.25, clearcoatRoughness: 0.5 })
+  const backMat = new THREE.MeshPhysicalMaterial({ map: ct(backC), roughness: hard ? 0.62 : 0.5, clearcoat: hard ? 0.05 : 0.25, clearcoatRoughness: 0.5 })
   const backInside = new THREE.MeshStandardMaterial({ color: paper, roughness: 0.9 })
-  const spineMat = new THREE.MeshPhysicalMaterial({ map: ct(spineCanvas(spec, seed)), roughness: 0.6, clearcoat: hard ? 0 : 0.2 })
+  const spineMat = new THREE.MeshPhysicalMaterial({ map: ct(spineC), roughness: 0.6, clearcoat: hard ? 0 : 0.2 })
 
   const pivot = new THREE.Group() // front cover hinge
   const zClosed = d / 2 - t / 2

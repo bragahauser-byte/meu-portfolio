@@ -47,8 +47,29 @@ type Mats = {
   paperBack: THREE.Material
 }
 
+// Case geometry depends only on the platform, never on the game: the same
+// extrusions were rebuilt for every case (~100 ms each on a phone). Built once
+// per shape and shared (marked so the stage does not dispose them per case).
+const geoCache = new Map<string, THREE.BufferGeometry>()
+function memoGeo(key: string, make: () => THREE.BufferGeometry) {
+  let g = geoCache.get(key)
+  if (!g) {
+    g = make()
+    g.userData.shared = true
+    geoCache.set(key, g)
+  }
+  return g
+}
+const shapeKey = (s: THREE.Shape) => {
+  const j = s.toJSON() as { uuid?: string }
+  delete j.uuid
+  return JSON.stringify(j)
+}
+
 function box(w: number, h: number, d: number, r: number, mat: THREE.Material) {
-  const g = r > 0 ? new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2) * 0.999) : new THREE.BoxGeometry(w, h, d)
+  const g = memoGeo(`box ${w} ${h} ${d} ${r}`, () =>
+    r > 0 ? new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2) * 0.999) : new THREE.BoxGeometry(w, h, d),
+  )
   const m = new THREE.Mesh(g, mat)
   m.castShadow = true
   m.receiveShadow = true
@@ -531,15 +552,18 @@ function halfShape(W: number, H: number, rOpen: number, rHinge: number, inset: n
 }
 
 function extrude(shape: THREE.Shape, depth: number, bevel: number, mat: THREE.Material) {
-  const g = new THREE.ExtrudeGeometry(shape, {
-    depth: Math.max(0.05, depth - bevel * 2),
-    bevelEnabled: bevel > 0,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 3,
-    curveSegments: 10,
+  const g = memoGeo(`extrude ${depth} ${bevel} ${shapeKey(shape)}`, () => {
+    const x = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.05, depth - bevel * 2),
+      bevelEnabled: bevel > 0,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 3,
+      curveSegments: 10,
+    })
+    x.translate(0, 0, bevel)
+    return x
   })
-  g.translate(0, 0, bevel)
   const m = new THREE.Mesh(g, mat)
   m.castShadow = true
   m.receiveShadow = true
@@ -568,7 +592,7 @@ function sleeveFrame(W: number, H: number, e: EdgeSpec, mat: THREE.Material) {
   s.quadraticCurveTo(right - lw, top - lw, right - lw - r * 0.5, top - lw)
   s.lineTo(0, top - lw)
   s.lineTo(0, top)
-  const g = new THREE.ExtrudeGeometry(s, { depth: e.lipH, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2, curveSegments: 8 })
+  const g = memoGeo(`frame ${e.lipH} ${shapeKey(s)}`, () => new THREE.ExtrudeGeometry(s, { depth: e.lipH, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 2, curveSegments: 8 }))
   const m = new THREE.Mesh(g, mat)
   m.castShadow = true
   m.receiveShadow = true

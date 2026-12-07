@@ -1,11 +1,21 @@
 import { useEffect, useRef, useState } from "react"
 import type { Category, Favorite } from "../data"
-import { createObjectStage } from "./stage"
+import { createObjectStage, prewarmRenderer, webglSupport } from "./stage"
 import type { ObjectStage as Stage, Profile, StageItem, StageLayout } from "./stage"
 import { setSfxMuted } from "../games/sfx"
 import { gamesItems, gamesProfile } from "../games/profile"
 import { albumsItems, albumsProfile } from "../albums/profile"
 import { booksItems, booksProfile } from "../books/profile"
+import { prepareWear } from "../games/wear"
+
+// Called by the About page when the visitor is idle there: the WebGL context,
+// its reflection environment and the game cases' wear (drawn in a worker) are
+// ready before a Favorites page opens, instead of being made during its
+// entrance.
+export function prewarm() {
+  prepareWear()
+  if (webglSupport()) prewarmRenderer()
+}
 
 // React wrapper for the WebGL stage (three.js loads with this module, only
 // when a Favorites page opens). The stage sits under the header and the

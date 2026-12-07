@@ -72,6 +72,23 @@ export default function AboutPage({
   const reducedMotion = useMedia("(prefers-reduced-motion: reduce)")
   const hasHover = useMedia("(hover: hover) and (pointer: fine)")
   const [shown, leaving] = usePresence(view, reducedMotion ? 120 : 340)
+
+  // While the visitor reads About, load the 3D stage module and make its
+  // renderer in idle time, so opening Albums, Books or Games does not pay for
+  // it during the entrance. Waits for the About entrance to finish first.
+  useEffect(() => {
+    let cancelled = false
+    const t = window.setTimeout(() => {
+      const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 200))
+      idle(() => {
+        if (!cancelled) void import("./stage/ObjectStage").then((m) => !cancelled && m.prewarm()).catch(() => undefined)
+      })
+    }, 1800)
+    return () => {
+      cancelled = true
+      window.clearTimeout(t)
+    }
+  }, [])
   const [anchor, setAnchor] = useState(372)
 
   // Share the header's live column edges with the body, the bottom row and
