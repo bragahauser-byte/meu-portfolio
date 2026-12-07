@@ -13,6 +13,25 @@ if (window.name === 'duo-fold' || new URLSearchParams(location.search).get('fold
   document.documentElement.dataset.fold = '1'
 }
 
+// Dobráveis: postura (Device Posture API) e segmentos da tela (Viewport
+// Segments API) viram atributos no <html> para o CSS. São APIs experimentais
+// (Safari 27.1 atrás de flags): sem elas nada muda e o layout responsivo comum
+// continua valendo. Nada de User-Agent.
+{
+  const root = document.documentElement
+  type Posture = EventTarget & { type?: string }
+  const posture = (navigator as unknown as { devicePosture?: Posture }).devicePosture
+  const sync = () => {
+    if (posture?.type) root.dataset.posture = posture.type
+    const segs = (window as unknown as { viewport?: { segments?: { top: number; left: number }[] } }).viewport?.segments
+    if (segs && segs.length === 2) root.dataset.segments = segs[1].top > segs[0].top + 10 ? 'v2' : 'h2'
+    else delete root.dataset.segments
+  }
+  sync()
+  posture?.addEventListener?.('change', sync)
+  window.addEventListener('resize', sync)
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>

@@ -1,7 +1,6 @@
 import * as THREE from "three"
 import { needleSound } from "../data"
 import type { Favorite } from "../data"
-import { inOut } from "../stage/stage"
 import type { Profile, StageItem } from "../stage/stage"
 import { needleDrop, preloadNeedle, sleeveSlide, stopNeedle } from "../games/sfx"
 import { hash } from "./aging"
@@ -20,7 +19,9 @@ export function albumsItems(items: Favorite[]): StageItem[] {
   return items.map((it) => ({ slug: it.slug, openable: true, music: it.track ? "open" : "none" }))
 }
 
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
+// smootherstep: starts and lands with zero velocity and zero acceleration —
+// no jerk at either end, no overshoot, no bounce
+const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
 
 export function albumsProfile(items: Favorite[]): Profile {
   preloadNeedle(needleSound)
@@ -46,12 +47,13 @@ export function albumsProfile(items: Favorite[]): Profile {
       return built
     },
     open: {
-      dur: 1.25,
-      curve: (t) => easeOut(t),
-      close: (t) => inOut(t),
+      dur: 1.9,
+      curve: smoother,
+      close: smoother,
       onStart: (open) => sleeveSlide(open),
-      pose: { rx: 0, ry: 0.06 },
+      pose: { rx: 0, ry: 0 },
     },
+    states: { closed: "in-sleeve", opening: "extracting", open: "extracted", playing: "playing", closing: "returning" },
     opened: () => needleDrop(needleSound, 0.2),
     closed: () => stopNeedle(0.5),
     musicDelay: 1900, // the needle lands ~2 s into the recording

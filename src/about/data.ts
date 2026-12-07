@@ -146,7 +146,13 @@ function book(
   }
 }
 
-export const books: Favorite[] = [
+// Books you can open and leaf through come first, the closed ones after
+// (stable: each group keeps the order below). The rule reads the real
+// capability — page scans present — so a book that gains pages moves up.
+export const isLeafable = (it: Favorite) => (it.book?.pages.length ?? 0) > 0
+const leafableFirst = (list: Favorite[]) => [...list.filter(isLeafable), ...list.filter((it) => !isLeafable(it))]
+
+export const books: Favorite[] = leafableFirst([
   book("design-of-everyday-things", "The Design of Everyday Things", "Don Norman", [22.9, 15.2, 2.7], false, 11, [217, 180, 49], [209, 169, 47]),
   book("thoughts-on-design", "Thoughts on Design", "Paul Rand", [27.3, 21.6, 1.2], true, 11, [128, 128, 128], [134, 134, 134]),
   book("mamba-mentality", "The Mamba Mentality: How I Play", "Kobe Bryant, photographs by Andrew D. Bernstein", [28.2, 23.4, 2.5], true, 0, [21, 21, 21], [82, 80, 75]),
@@ -157,7 +163,7 @@ export const books: Favorite[] = [
   book("steve-jobs", "Steve Jobs", "Walter Isaacson", [23.5, 15.6, 5.6], true, 11, [254, 254, 254], [165, 165, 165]),
   book("politics-of-design", "The Politics of Design", "Ruben Pater", [17.3, 11.2, 1.3], false, 12, [18, 13, 13], [49, 38, 34]),
   book("distinction", "Distinction: A Social Critique of the Judgement of Taste", "Pierre Bourdieu", [23.5, 15.5, 4.2], false, 11, [134, 108, 81], [181, 122, 67]),
-]
+])
 
 // Games: each one is a physical case. `cover` is the small insert scan used by
 // the shelf (CSS 3D); the viewer loads the full scan and the disc photos only

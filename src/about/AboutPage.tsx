@@ -119,13 +119,19 @@ export default function AboutPage({
       // Duo aberto com dobradiça: o item ativo começa na metade direita
       const segs = (window as unknown as { viewport?: { segments?: DOMRect[] } }).viewport?.segments
       const folded = document.documentElement.dataset.fold === "1"
-      if (segs && segs.length === 2) setAnchor(segs[1].left + 24)
+      const hr = root.querySelector(".about-header")?.getBoundingClientRect()
+      // header as a column on the left (short landscape): start after it
+      const headerSide = !!hr && hr.right < window.innerWidth * 0.6 && hr.height > window.innerHeight * 0.3
+      if (segs && segs.length === 2 && segs[1].left > segs[0].left + 10) setAnchor(segs[1].left + 24)
       else if (folded) setAnchor(window.innerWidth / 2 + 9 + 24)
+      else if (headerSide) setAnchor(hr.right + 24)
       else setAnchor(window.innerWidth >= 900 ? r2.left : pad)
     }
     update()
     const ro = new ResizeObserver(update)
     ro.observe(root)
+    const header = root.querySelector(".about-header")
+    if (header) ro.observe(header)
     document.fonts?.ready.then(update)
     return () => ro.disconnect()
   }, [])
@@ -152,6 +158,7 @@ export default function AboutPage({
       ref={rootRef}
       className="about fixed inset-0"
       data-enter="true"
+      data-scene={isScene}
       data-cursor={hasHover ? "dot" : "auto"}
       style={{ overflowY: isScene ? "hidden" : "auto", overflowX: "hidden" }}
     >

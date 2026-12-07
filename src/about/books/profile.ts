@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { isLeafable } from "../data"
 import type { Favorite } from "../data"
 import { inOut } from "../stage/stage"
 import type { Profile, StageItem } from "../stage/stage"
@@ -10,7 +11,7 @@ import { buildBook, paperGrain, placeholder } from "./book"
 // Past the last page the carousel moves on to the next book.
 
 export function booksItems(items: Favorite[]): StageItem[] {
-  return items.map((it) => ({ slug: it.slug, openable: (it.book?.pages.length ?? 0) > 0, music: "none" }))
+  return items.map((it) => ({ slug: it.slug, openable: isLeafable(it), music: "none" }))
 }
 
 // the cover swings open with weight: a slow start, a soft landing
@@ -38,6 +39,7 @@ export function booksProfile(items: Favorite[]): Profile {
         Math.min(8, renderer.capabilities.getMaxAnisotropy()),
       )
     },
+    states: { closed: "closed", opening: "opening", open: "open", playing: "open", closing: "closing" },
     open: {
       dur: 1.3,
       curve: openCurve,

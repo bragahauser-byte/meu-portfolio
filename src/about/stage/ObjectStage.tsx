@@ -13,13 +13,31 @@ import { booksItems, booksProfile } from "../books/profile"
 
 const MUTE_KEY = "portfolio:sound"
 
+// Viewport Segments API (foldables; experimental, behind flags in Safari 27.1):
+// only an enhancement — without it the layout below is the regular one
+type Seg = { top: number; bottom: number; left: number; right: number }
+const segments = () => (window as unknown as { viewport?: { segments?: Seg[] } }).viewport?.segments ?? null
+
 function measure(container: HTMLElement, anchor: number): StageLayout {
   const header = document.querySelector(".about-header")
   const r = container.getBoundingClientRect()
-  const top = (header?.getBoundingClientRect().bottom ?? 140) - r.top
+  const hr = header?.getBoundingClientRect()
   const pad = 32
-  const bottom = r.height - pad - 48 - 24
-  return { anchor, top: Math.max(top, 96), bottom: Math.max(bottom, top + 200) }
+  const segs = segments()
+  // half-folded like a laptop (two segments, one above the other): the
+  // object stands in the upper half, header and credits move to the lower one
+  if (segs && segs.length === 2 && segs[1].top > segs[0].top + 10) {
+    return { anchor, top: 24, bottom: Math.max(segs[0].bottom - r.top - 24, 224) }
+  }
+  // header confined to the left half (open Duo with a hinge): the stage band
+  // is the full height of the right half
+  const headerLeftOnly = !!hr && hr.right < r.left + r.width * 0.6
+  const top = headerLeftOnly ? 24 : (hr?.bottom ?? 140) - r.top
+  // credits under that left column too: the band reaches the bottom
+  const credit = document.querySelector(".about-credit")?.getBoundingClientRect()
+  const creditsAside = headerLeftOnly && !!credit && credit.width > 0 && credit.right < r.left + anchor
+  const bottom = creditsAside ? r.height - 16 : r.height - pad - 48 - 24
+  return { anchor, top: Math.max(top, headerLeftOnly ? 24 : 96), bottom: Math.max(bottom, top + 200) }
 }
 
 function setup(kind: Category, items: Favorite[]): { items: StageItem[]; profile: Profile } {
@@ -85,5 +103,11 @@ export default function ObjectStage({
     if (el && stage.current) stage.current.setLayout(measure(el, anchor))
   }, [anchor])
 
-  return <div ref={ref} className="games-stage" data-ready={ready} aria-roledescription="carousel" />
+  const label =
+    kind === "albums"
+      ? "Albums: left and right arrows browse, Enter takes the record out of its sleeve and plays it"
+      : kind === "books"
+        ? "Books: left and right arrows browse and turn pages, Enter opens or closes the book"
+        : "Games: left and right arrows browse, Enter opens the case"
+  return <div ref={ref} className="games-stage" data-ready={ready} role="region" aria-roledescription="carousel" aria-label={label} tabIndex={0} />
 }

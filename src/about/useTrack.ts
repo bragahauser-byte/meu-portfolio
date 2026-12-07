@@ -11,11 +11,18 @@ const FADE_MS = 450
 const SETTLE_MS = 380
 const VOLUME = 0.8
 
+// an element can be reused for the next song while its last fade runs:
+// every use bumps its generation, and stale fades / releases give up
+const gens = new WeakMap<HTMLAudioElement, number>()
+const genOf = (a: HTMLAudioElement) => gens.get(a) ?? 0
+
 function fade(audio: HTMLAudioElement, to: number, ms: number) {
+  const gen = genOf(audio)
   return new Promise<void>((resolve) => {
     const from = audio.volume
     const t0 = performance.now()
     const step = (now: number) => {
+      if (genOf(audio) !== gen) return resolve()
       const k = Math.min(1, (now - t0) / ms)
       audio.volume = from + (to - from) * (k * k * (3 - 2 * k))
       if (k < 1) requestAnimationFrame(step)
@@ -34,10 +41,86 @@ function release(audio: HTMLAudioElement) {
 }
 
 function fadeOutAndRelease(audio: HTMLAudioElement, ms = FADE_MS) {
-  fade(audio, 0, ms).then(() => release(audio))
+  const gen = genOf(audio)
+  fade(audio, 0, ms).then(() => {
+    if (genOf(audio) === gen) release(audio)
+  })
 }
 
 const MUTE_KEY = "portfolio:sound"
+
+// iOS Safari lets an <audio> element play without a gesture only once that
+// element has played inside one. The song starts ~2 s after the tap (when the
+// record has landed), outside the gesture — so two elements are unlocked on
+// the first touch / click / key and then reused (two, for the crossfade).
+// Playback never overlaps beyond the crossfade: a third song steals the
+// element that is fading out.
+const SILENCE = (() => {
+  // 0.05 s of 8 kHz mono silence as a WAV data URI
+  const n = 400
+  const b = new Uint8Array(44 + n)
+  const v = new DataView(b.buffer)
+  const str = (o: number, t: string) => [...t].forEach((ch, i) => (b[o + i] = ch.charCodeAt(0)))
+  str(0, "RIFF")
+  v.setUint32(4, 36 + n, true)
+  str(8, "WAVEfmt ")
+  v.setUint32(16, 16, true)
+  v.setUint16(20, 1, true)
+  v.setUint16(22, 1, true)
+  v.setUint32(24, 8000, true)
+  v.setUint32(28, 8000, true)
+  v.setUint16(32, 1, true)
+  v.setUint16(34, 8, true)
+  str(36, "data")
+  v.setUint32(40, n, true)
+  b.fill(128, 44)
+  let bin = ""
+  b.forEach((x) => (bin += String.fromCharCode(x)))
+  return "data:audio/wav;base64," + btoa(bin)
+})()
+const pool: HTMLAudioElement[] = []
+let unlocked = false
+function unlockPool() {
+  if (unlocked) return
+  unlocked = true
+  for (let i = 0; i < 2; i++) {
+    const a = pool[i] ?? new Audio()
+    pool[i] = a
+    if (a.src) continue // already in use
+    a.muted = true
+    a.src = SILENCE
+    a.play()
+      .then(() => {
+        a.pause()
+        a.muted = false
+        if (a.src === SILENCE) {
+          a.removeAttribute("src")
+          a.load()
+        }
+      })
+      .catch(() => {
+        a.muted = false
+        unlocked = false
+      })
+  }
+}
+function takeAudio(busy: HTMLAudioElement | null) {
+  const a = pickAudio(busy)
+  gens.set(a, genOf(a) + 1)
+  return a
+}
+function pickAudio(busy: HTMLAudioElement | null) {
+  const free = pool.find((a) => a !== busy && (!a.getAttribute("src") || a.src === SILENCE))
+  if (free) return free
+  const other = pool.find((a) => a !== busy)
+  if (other) {
+    release(other)
+    return other
+  }
+  const a = new Audio()
+  pool.push(a)
+  return a
+}
 
 export function useTrack(src: string | null) {
   const [muted, setMuted] = useState(() => {
@@ -80,7 +163,8 @@ export function useTrack(src: string | null) {
     const t = window.setTimeout(() => {
       if (old) fadeOutAndRelease(old)
       // streamed, not downloaded up front: play() fetches only what is needed
-      const audio = new Audio()
+      const audio = takeAudio(old)
+      audio.muted = false
       audio.preload = "none"
       audio.loop = true
       audio.src = src
@@ -93,11 +177,14 @@ export function useTrack(src: string | null) {
   // retry after a gesture if autoplay was blocked
   useEffect(() => {
     const retry = () => {
+      unlockPool()
       if (pendingGesture.current && current.current) start(current.current)
     }
     window.addEventListener("pointerdown", retry)
+    window.addEventListener("touchend", retry)
     window.addEventListener("keydown", retry)
     return () => {
+      window.removeEventListener("touchend", retry)
       window.removeEventListener("pointerdown", retry)
       window.removeEventListener("keydown", retry)
     }

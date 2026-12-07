@@ -15,14 +15,28 @@ import { ageLabel, ageSleeve, canvas, DISC_R, LABEL_R, vinylMaps } from "./aging
 // record turns — exactly like a real one under a lamp. Smooth bands between
 // tracks catch the light differently. Label 100 mm, spindle hole 7.24 mm.
 //
-// setOpen(t): the disc slides out of the open side; update() spins it at
-// 33⅓ rpm while it is out.
+// Extraction (setOpen 0→1, the stage eases the clock with smootherstep), on
+// one continuous path — the way a hand takes a record out:
+//   1. at rest a sliver of the disc shows at the mouth (hover: a little more);
+//   2. it slides out in the sleeve's own plane, never through the card, until
+//      it is completely clear of the mouth;
+//   3. only then does it rise towards the viewer, its near edge tipping up to
+//      clear the sleeve's corner;
+//   4. and it settles over the right half of the cover, 8 mm above it.
+// A soft contact shadow on the cover follows the disc (darker and sharper as
+// it comes down onto it). The return is the same path backwards. The disc
+// only turns (33⅓ rpm) once it has landed — never inside the sleeve.
 
 const W = 314
 const D = 3.2
 const T = 1.6
 const HOLE = 3.62
-const OUT = 170 // mm the disc travels out
+const PEEK = 9 // mm of disc showing at the mouth at rest
+const PEEK_HOVER = 30
+const CLEAR = W / 2 + 151 + 9 // disc centre once its edge has left the mouth
+const LIFT = D / 2 + T / 2 + 8 // height of the disc's centre over the cover when it lies on it
+const REST_X = W * 0.64 // where it settles: over the right third of the cover
+const TILT = 0.13 // rad: the near edge tips up to clear the corner
 const RPM = (33.333 / 60) * Math.PI * 2
 
 const tex = (c: HTMLCanvasElement, srgb: boolean, aniso: number) => {
@@ -157,14 +171,81 @@ export function buildRecord(
   }
   body.rotation.z = (seed % 628) / 100
 
+  // ── contact shadow on the cover ──
+  // a soft disc of shade where the record hangs over the sleeve, offset away
+  // from the key light; the plane is exactly the cover, so it never spills
+  const shadeMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uC: { value: new THREE.Vector2(9999, 0) }, uR: { value: DISC_R }, uSoft: { value: 6 }, uOp: { value: 0 } },
+    vertexShader: `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec2 uC; uniform float uR; uniform float uSoft; uniform float uOp; varying vec2 vP;
+      void main() {
+        float d = length(vP - uC);
+        float a = uOp * (1.0 - smoothstep(uR - uSoft, uR + uSoft * 1.6, d));
+        // the rim of the disc sits closest to the paper: a slightly denser ring
+        a *= 0.82 + 0.18 * smoothstep(uR * 0.55, uR, d);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+      }`,
+  })
+  const shadeGeo = new THREE.PlaneGeometry(W - 1.2, W - 1.2)
+  const shade = new THREE.Mesh(shadeGeo, shadeMat)
+  shade.position.z = D / 2 + 0.05
+  shade.renderOrder = 1
+  root.add(shade)
+
+  // one continuous path for the disc centre (x out of the mouth, z towards the
+  // viewer): out in the plane, up once clear, back over the cover
+  const path = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(CLEAR * 0.62, 0, 0),
+      new THREE.Vector3(CLEAR, 0, 0),
+      new THREE.Vector3(CLEAR + 20, 0, LIFT * 0.65),
+      new THREE.Vector3(REST_X + 46, 0, LIFT),
+      new THREE.Vector3(REST_X, 0, LIFT),
+    ],
+    false,
+    "centripetal",
+  )
+  const pt = new THREE.Vector3()
+  // how far along the path the disc is completely out of the mouth: before
+  // that it may not leave the sleeve plane (it would cut through the card)
+  let uClear = 1
+  for (let u = 0; u <= 1; u += 0.002) {
+    if (path.getPointAt(u, pt).x >= CLEAR - 0.5) {
+      uClear = u
+      break
+    }
+  }
+  // light direction in the sleeve's frame (key light: up-left-front)
+  const lx = 180 / 420
+  const ly = -260 / 420
+
   let open = 0
+  let peek = PEEK
+  let peekTo = PEEK
   let spin = 0
+  const place = () => {
+    path.getPointAt(Math.min(1, Math.max(0, open)), pt)
+    // the start of the path is the peek; it fades out of the sum as it goes
+    const x = pt.x + peek * (1 - open)
+    // still inside (or crossing) the mouth: stays exactly in the sleeve's plane
+    const z = open < uClear ? 0 : Math.max(0, pt.z)
+    discGroup.position.set(x, 0, z)
+    const h = Math.min(1, z / LIFT)
+    discGroup.rotation.y = TILT * Math.sin(Math.PI * h) * (pt.x > REST_X + 20 ? 1 : 0.4)
+    // shadow: only once the disc is over the card
+    const over = z > 0.5 && x - DISC_R < W / 2
+    const u = shadeMat.uniforms
+    u.uC.value.set(x + lx * (z + 6), ly * (z + 6))
+    u.uSoft.value = 3 + z * 1.3
+    u.uOp.value = over ? 0.34 * Math.min(1, z / (LIFT * 0.5)) : 0
+    shade.visible = u.uOp.value > 0.002
+  }
   const setOpen = (t: number) => {
     open = t
-    discGroup.position.x = OUT * t
-    // as it clears the sleeve it tips forward a hair, like a hand pulling it
-    discGroup.rotation.y = -0.05 * Math.sin(Math.PI * Math.min(1, t))
-    discGroup.position.z = 0.3 * t
+    place()
   }
   setOpen(0)
 
@@ -173,14 +254,23 @@ export function buildRecord(
     spec: { w: W, h: W, d: D },
     discs: [],
     setOpen,
-    update: (dt) => {
-      const target = open > 0.55 ? RPM : 0
+    update: (dt, _open, hover) => {
+      // hover (closed): the record shows a little more of itself
+      peekTo = hover && open < 0.01 ? PEEK_HOVER : PEEK
+      if (Math.abs(peekTo - peek) > 0.01) {
+        peek += (peekTo - peek) * (1 - Math.exp(-(peekTo > peek ? 7 : 5) * dt))
+        if (open < 0.25) place()
+      }
+      // only once it has landed on the cover (never inside the sleeve)
+      const target = open > 0.995 ? RPM : 0
       // a turntable gets up to speed in about a second, coasts down slower
       spin += (target - spin) * (1 - Math.exp(-(target > spin ? 2.4 : 1.2) * dt))
       body.rotation.z -= spin * dt
     },
     dispose: () => {
       sleeveGeo.dispose()
+      shadeGeo.dispose()
+      shadeMat.dispose()
       vinylGeo.dispose()
       labelGeo.dispose()
     },

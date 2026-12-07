@@ -34,7 +34,13 @@ export type Rig = {
   spec: { w: number; h: number; d: number }
   discs: { body: THREE.Group; pick: THREE.Mesh }[]
   setOpen: (t: number) => void
-  update?: (dt: number, open: number) => void // every frame while on stage
+  update?: (dt: number, open: number, hover: boolean) => void // every frame while on stage (hover: pointer over it, in front)
+  // direct manipulation of the open object (book pages): grab() decides from
+  // the pointer ray whether it takes the gesture; drag() follows it; release()
+  // ends it (moved = false → it was a tap, the stage handles that as a click)
+  grab?: (ray: THREE.Ray) => boolean
+  drag?: (ray: THREE.Ray) => void
+  release?: (moved: boolean, vx: number) => void
   focus?: () => void // became the item in front (warm up what opening needs)
   tap?: (pointWorld: THREE.Vector3) => boolean // click on the open object
   step?: (dir: 1 | -1) => boolean // arrows / wheel while open
@@ -64,6 +70,9 @@ export type Profile = {
     onStart?: (open: boolean) => void // sound as the opening/closing starts
     pose: { rx: number; ry: number } // how the open object presents itself
   }
+  // names of the interaction states, written on the stage element as
+  // data-state (closed → opening → open → playing; closing on the way back)
+  states?: { closed: string; opening: string; open: string; playing: string; closing: string }
   opened?: (index: number) => void // fully open (music profiles: needle drop…)
   closed?: (index: number) => void // closing or leaving
   musicDelay?: number // ms between "opened" and the music
@@ -156,6 +165,7 @@ type Slot = {
   disc: number | null
   discLift: number[]
   discSpin: number[]
+  swayAmt: number
   left: number // distance from the case's centre to its left edge (mm), live
   gone: boolean
 }
@@ -229,6 +239,11 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const canvas = renderer.domElement
   canvas.className = "games-canvas"
   container.appendChild(canvas)
+  const ST = profile.states ?? { closed: "closed", opening: "opening", open: "open", playing: "playing", closing: "closing" }
+  const setState = (k: keyof typeof ST) => {
+    if (container.dataset.state !== ST[k]) container.dataset.state = ST[k]
+  }
+  setState("closed")
 
   const scene = new THREE.Scene()
   const pmrem = new THREE.PMREMGenerator(renderer)
@@ -413,6 +428,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       disc: null,
       discLift: [],
       discSpin: [],
+      swayAmt: 0,
       left: W_REF / 2,
       gone: false,
     }
@@ -504,8 +520,14 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const musicLater = (i: number) => {
     window.clearTimeout(musicTimer)
     const ms = profile.musicDelay ?? 0
-    if (ms <= 0) return opts.onMusic?.(i)
-    musicTimer = window.setTimeout(() => opts.onMusic?.(i), ms)
+    if (ms <= 0) {
+      setState("playing")
+      return opts.onMusic?.(i)
+    }
+    musicTimer = window.setTimeout(() => {
+      opts.onMusic?.(i)
+      setState("playing")
+    }, ms)
   }
 
   const go = (dir: 1 | -1) => {
@@ -518,7 +540,12 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       cur.ryFrom = cur.ry
       if (cur.disc !== null) cur.disc = null
       if (cur.open > 0.01) profile.closed?.(cur.index)
+      if (cur.built && grabbing) {
+        grabbing = false
+        cur.built.rig.release?.(true, 0)
+      }
     }
+    setState("closed")
     music(null)
     opened = false
     opts.onOpen?.(false)
@@ -561,6 +588,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       profile.closed?.(s.index)
     }
     opened = false
+    setState(to ? "opening" : "closing")
     P.onStart?.(!!to)
     opts.onOpen?.(!!to)
     drag.vx = drag.vy = 0
@@ -568,6 +596,8 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
 
   // ── input ──
   const drag = { on: false, x: 0, y: 0, x0: 0, y0: 0, t0: 0, tl: 0, vx: 0, vy: 0, id: -1, type: "mouse" }
+  let grabbing = false // the open object (a page) follows the pointer
+  let grabVx = 0
   let idle = 0
   let shake = 0
   let snapped = false
@@ -576,6 +606,8 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   let hover: { slot: Slot | null; disc: number } = { slot: null, disc: -1 }
   const mouse = { x: 0, y: 0, in: false }
   let frameNo = 0
+  let frontOpen = 0
+  let dtFrame = 0.016
   const ray = new THREE.Raycaster()
   const ndc = new THREE.Vector2()
 
@@ -599,6 +631,13 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     return best
   }
 
+  const rayAt = (cx: number, cy: number) => {
+    const r = canvas.getBoundingClientRect()
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1)
+    ray.setFromCamera(ndc, camera)
+    return ray.ray
+  }
+
   const setHover = (h: { slot: Slot | null; disc: number }) => {
     const was = !!hover.slot
     hover = h
@@ -620,6 +659,10 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     drag.vx = drag.vy = 0
     idle = 0
     canvas.setPointerCapture?.(e.pointerId)
+    const s = front()
+    grabbing = false
+    grabVx = 0
+    if (s?.built?.rig.grab && s.open > 0.95 && !slide) grabbing = s.built.rig.grab(rayAt(e.clientX, e.clientY))
   }
   const rotating = () => drag.type === "mouse" || (front()?.open ?? 0) > 0.5
   const onMove = (e: PointerEvent) => {
@@ -640,6 +683,11 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     drag.y = e.clientY
     drag.tl = now
     const s = front()
+    if (grabbing && s?.built?.rig.drag) {
+      grabVx = grabVx * 0.6 + (dx / dt) * 0.4
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) >= 4) s.built.rig.drag(rayAt(e.clientX, e.clientY))
+      return
+    }
     if (!s || slide || !rotating()) return
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return
     const k = 0.006
@@ -655,6 +703,14 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     const dy = e.clientY - drag.y0
     const dt = performance.now() - drag.t0
     if (performance.now() - drag.tl > 90) drag.vx = drag.vy = 0
+    if (grabbing) {
+      grabbing = false
+      const moved = Math.hypot(dx, dy) >= 6
+      if (performance.now() - drag.tl > 90) grabVx = 0
+      front()?.built?.rig.release?.(moved, grabVx)
+      drag.vx = drag.vy = 0
+      if (moved || e.type !== "pointerup") return
+    }
     if (e.type !== "pointerup") return
     if (Math.hypot(dx, dy) < 6 && dt < 800) {
       drag.vx = drag.vy = 0
@@ -752,7 +808,10 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     const ak = Math.abs(k)
     const z = -(Math.min(ak, 2) ** 2) * 120
     const depth = (dist - z) / dist
-    s.slot.position.set(slotX(k, ak < 1 ? s.left * (1 - ak) + (W_REF / 2) * ak : W_REF / 2) * depth, bandY() * depth, z)
+    // while the object in front is open its neighbours step aside (further on
+    // narrow screens), so an open book or a record out of its sleeve has room
+    const aside = k !== 0 ? Math.sign(k) * frontOpen * caseWpx * wpp * (size.w < 900 ? 0.95 : 0.55) : 0
+    s.slot.position.set((slotX(k, ak < 1 ? s.left * (1 - ak) + (W_REF / 2) * ak : W_REF / 2) + aside) * depth, bandY() * depth, z)
     s.slot.rotation.set(0.04, -clamp(k, -1.5, 1.5) * 0.45, 0)
     // narrow screens: an open case shrinks to fit beside the anchor
     if (s.built && k === 0 && s.open > 0) {
@@ -769,7 +828,9 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     s.float.rotation.z = (Math.sin(time * 0.5 + s.index * 0.7) * 0.022 + (k === 0 ? shake * 0.035 * Math.sin(time * 70) : 0)) * still
     // presentation: closed faces the camera, open tilts back to show inside
     const o = s.open
-    const sway = k === 0 && !drag.on && o < 0.01 ? Math.sin(time * 0.33) * 0.1 * smooth(1.5, 4, idle) * still : 0
+    // (fades out as the object opens, so the opening never starts with a jump)
+    s.swayAmt += ((k === 0 && !drag.on && !s.openTarget ? 1 : 0) - s.swayAmt) * Math.min(1, dtFrame * 3)
+    const sway = Math.sin(time * 0.33) * 0.1 * smooth(1.5, 4, idle) * still * s.swayAmt * (1 - smooth(0, 0.2, o))
     if (slide && s.ryFrom !== 0 && Math.abs(s.kTo) >= 1) s.ry = s.ryFrom + (nearestTurn(s.ryFrom) - s.ryFrom) * e
     s.spin.rotation.set(s.rx + P.pose.rx * o, s.ry + sway + P.pose.ry * o, 0)
     // shadow
@@ -786,6 +847,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     if (disposed) return
     clock.update()
     const dt = Math.min(0.05, clock.getDelta())
+    dtFrame = dt
     elapsed += dt
     const s0 = front()
 
@@ -845,8 +907,10 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
         }
         s0.open = s0.openTarget ? P.curve(s0.openT) : P.close(s0.openT)
         center(s0)
+        if (!s0.openTarget && s0.openT <= 0) setState("closed")
         if (s0.openTarget && s0.openT >= 1 && !opened) {
           opened = true
+          setState("open")
           profile.opened?.(s0.index)
           if (items[s0.index].music === "open") musicLater(s0.index)
         }
@@ -865,8 +929,9 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       }
     }
     shake *= Math.exp(-9 * dt)
-    for (const s of slots) s.built?.rig.update?.(dt, s.open)
+    for (const s of slots) s.built?.rig.update?.(dt, s.open, mouse.in && !drag.on && hover.slot === s && s.kTo === 0 && !slide)
 
+    frontOpen = slots.reduce((m, s) => (Math.abs(s.k) < 0.5 ? Math.max(m, s.open) : m), 0)
     for (const s of slots) place(s, elapsed, e)
     // things move under a still pointer (slides, lids): refresh the hover now and then
     if (mouse.in && !drag.on && ++frameNo % 6 === 0) setHover(pick(mouse.x, mouse.y))

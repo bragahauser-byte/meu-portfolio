@@ -367,7 +367,7 @@
   position: absolute;
   inset: calc(50% - 1.3%);
   border-radius: 50%;
-  background: #f4f4f4;
+  background: #fff;
   box-shadow: inset 0 0 2px rgba(0, 0, 0, 0.6);
 }
 .rec-sheen {
@@ -644,3 +644,78 @@
 .c3d-item[data-far="true"] .face { filter: blur(var(--blur, 0px)); }
 .c3d-stage, .c3d-stage:active, .c3d-item { cursor: default; }
 .c3d-item[data-hover="true"] { cursor: pointer; }
+
+/* touch screens: the header links keep their look but get a 44 px tall hit
+   area (an invisible extension around the text) */
+@media (pointer: coarse) {
+  .about-header .about-link { position: relative; }
+  .about-header .about-link::after {
+    content: "";
+    position: absolute;
+    left: -6px;
+    right: -6px;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+/* Dobrável meio aberto, como um notebook (dois segmentos um sobre o outro):
+   o objeto fica na metade de cima; cabeçalho e créditos descem para a metade
+   de baixo, que fica deitada na mesa. Só com a Viewport Segments API. */
+@media (vertical-viewport-segments: 2) {
+  .about:has(.games-stage) .about-header {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: calc(env(viewport-segment-top 0 1, 50vh) + 16px);
+    background: transparent;
+  }
+}
+:root[data-segments='v2'] .about:has(.games-stage) .about-header {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(env(viewport-segment-top 0 1, 50vh) + 16px);
+  background: transparent;
+}
+.games-stage:focus-visible { outline: 2px solid var(--c-accent, #db2223); outline-offset: -6px; }
+
+/* Celular deitado / Duo fechado deitado (baixo e largo), nas cenas de
+   Favorites: o cabeçalho vira uma coluna à esquerda, os créditos descem para
+   o pé dessa coluna e o objeto ganha a altura inteira à direita (o palco lê
+   a borda do cabeçalho e começa logo depois dela). O About em texto continua
+   com o cabeçalho em cima. */
+@media (max-width: 1023px) and (max-height: 560px) and (orientation: landscape) {
+  .about[data-scene='true'] .about-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: min(46vw, 400px);
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    row-gap: 12px;
+    padding: max(16px, env(safe-area-inset-top)) 0 0 max(16px, env(safe-area-inset-left));
+    background: transparent;
+  }
+  .about[data-scene='true'] .about-header .about-col { grid-row: auto !important; grid-column: auto !important; }
+  .about[data-scene='true'] .about-header .about-col p { font-size: 14px; line-height: 18px; }
+  .about[data-scene='true'] .about-header .about-close {
+    position: fixed;
+    top: max(4px, env(safe-area-inset-top));
+    right: max(4px, env(safe-area-inset-right));
+    margin: 0;
+  }
+  .about[data-scene='true'] .about-credit {
+    left: max(16px, env(safe-area-inset-left));
+    bottom: 32px;
+    max-width: calc(min(46vw, 400px) - 16px);
+  }
+  .about[data-scene='true'] .about-sound {
+    left: max(16px, env(safe-area-inset-left));
+    right: auto;
+    bottom: 0;
+  }
+  .about[data-scene='true'] .about-sound-track { max-width: calc(min(46vw, 400px) - 64px); }
+  .about[data-scene='true'] .about-bottom { bottom: max(12px, env(safe-area-inset-bottom)); }
+}

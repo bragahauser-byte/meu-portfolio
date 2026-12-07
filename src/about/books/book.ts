@@ -71,7 +71,7 @@ export const paperGrain = () => {
 
 // Page material: paper (matte, slightly warm), show-through of the other
 // side, gutter shadow. `flip` = the back of a leaf (its map runs mirrored).
-function pageMaterial(flip: boolean) {
+function pageMaterial(flip: boolean, cast: { value: THREE.Vector2 }) {
   const mat = new THREE.MeshStandardMaterial({
     map: placeholder(),
     color: new THREE.Color(1, 0.985, 0.95),
@@ -83,23 +83,29 @@ function pageMaterial(flip: boolean) {
   })
   const other = { value: placeholder() as THREE.Texture }
   const through = { value: 0.045 }
+  const recv = { value: 0 } // 1 = lying in the stack: takes the moving leaf's shadow
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uOther = other
     sh.uniforms.uThrough = through
+    sh.uniforms.uCast = cast
+    sh.uniforms.uRecv = recv
     if (flip) sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vMapUv.x = 1.0 - vMapUv.x;")
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D uOther;\nuniform float uThrough;")
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uOther;\nuniform float uThrough;\nuniform vec2 uCast;\nuniform float uRecv;")
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
         vec3 behind = texture2D(uOther, vec2(1.0 - vMapUv.x, vMapUv.y)).rgb;
         diffuseColor.rgb *= mix(vec3(1.0), behind, uThrough);
         float gu = ${flip ? "1.0 - vMapUv.x" : "vMapUv.x"};
-        diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 0.14, gu)) * mix(0.985, 1.0, smoothstep(0.85, 1.0, gu));`,
+        diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 0.14, gu)) * mix(0.985, 1.0, smoothstep(0.85, 1.0, gu));
+        // the leaf turning above throws a soft shade, deepest towards its edge
+        float cs = uCast.y * uRecv * (1.0 - smoothstep(uCast.x - 0.05, uCast.x + 0.12, gu)) * (0.5 + 0.5 * smoothstep(0.0, max(uCast.x, 0.01), gu));
+        diffuseColor.rgb *= 1.0 - cs;`,
       )
   }
   mat.customProgramCacheKey = () => (flip ? "page-back" : "page-front")
-  return { mat, other, through }
+  return { mat, other, through, recv }
 }
 
 function stripes(w: number, h: number, vertical: boolean, seed: number, base: string) {
@@ -232,14 +238,40 @@ export function buildBook(
   const edgeH = ct(stripes(64, Math.max(16, Math.round(pd * 8)), false, seed + 1, "#efe9dc"))
   const edgeX = new THREE.MeshStandardMaterial({ map: edgeV, roughness: 0.95 })
   const edgeY = new THREE.MeshStandardMaterial({ map: edgeH, roughness: 0.95 })
-  const under = pageMaterial(false) // p11, under the five leaves
+  // shadow the moving leaf casts on the pages under it, per side:
+  // x = how far out it reaches (0…1 of the page), y = strength
+  const castR = { value: new THREE.Vector2(0, 0) }
+  const castL = { value: new THREE.Vector2(0, 0) }
+  const under = pageMaterial(false, castR) // p11, under the five leaves
   const blockBottom = new THREE.MeshStandardMaterial({ color: paper, roughness: 0.95 })
   const block = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), [edgeX, edgeX, edgeY, edgeY, under.mat, blockBottom])
   block.position.set(xh + pw / 2, 0, zb - pd / 2)
   root.add(block)
 
   // ── leaves ──
-  type Leaf = { mesh: THREE.Group; geo: THREE.PlaneGeometry; front: ReturnType<typeof pageMaterial>; back: ReturnType<typeof pageMaterial>; t: number; target: 0 | 1; dir: 1 | -1; dirty: boolean }
+  // A leaf's shape comes from two numbers: its angle θ (0 = lying on the
+  // right, π = lying on the left) and a bend c. Along the page the angle runs
+  // from θ − c at the spine to θ + c at the outer edge (an arc of paper), and
+  // is clamped to [0, π]: whatever would go below the stack lies flat on it.
+  // So a page peels up from its outer corner first and lands spine-first, and
+  // a sheet held by its edge bows behind the hand — paper, not a hinged card.
+  type Leaf = {
+    mesh: THREE.Group
+    geo: THREE.PlaneGeometry
+    front: ReturnType<typeof pageMaterial>
+    back: ReturnType<typeof pageMaterial>
+    t: number // turn clock 0 (right) … 1 (left)
+    target: 0 | 1
+    p: number // angle progress 0…1 (θ = πp)
+    c: number // bend (rad)
+    cOff: number // bend left over from a drag, fading into the free motion
+    held: boolean
+    gy: number // where it is held (0 bottom … 1 top): that corner leads
+    dirty: boolean
+    xMin: number
+    xMax: number
+    zTop: number
+  }
   const leaves: Leaf[] = []
   const baseX: number[] = []
   const baseY: number[] = []
@@ -251,52 +283,89 @@ export function buildBook(
       baseX.push(pos.getX(k))
       baseY.push(pos.getY(k))
     }
-    const front = pageMaterial(false)
-    const back = pageMaterial(true)
+    const front = pageMaterial(false, castR)
+    const back = pageMaterial(true, castL)
     const g = new THREE.Group()
     g.add(new THREE.Mesh(geo, front.mat), new THREE.Mesh(geo, back.mat))
     g.position.x = xh
     g.visible = false
     root.add(g)
-    leaves.push({ mesh: g, geo, front, back, t: 0, target: 0, dir: 1, dirty: true })
+    leaves.push({ mesh: g, geo, front, back, t: 0, target: 0, p: 0, c: 0, cOff: 0, held: false, gy: 0.2, dirty: true, xMin: 0, xMax: 0, zTop: 0 })
   }
+  under.recv.value = 1
   const L = pw - 0.6
 
-  // shape one leaf for its turn clock (0 = right, 1 = left)
+  // free motion: the angle eases (smootherstep: no jerk at either end); the
+  // bend leads in the first half and trails in the second, whichever way
+  const smoother = (x: number) => x * x * x * (x * (x * 6 - 15) + 10)
+  const freeBend = (t: number) => 0.4 * Math.sin(2 * Math.PI * t)
+  const invSmoother = (y: number) => {
+    let lo = 0
+    let hi = 1
+    for (let k = 0; k < 22; k++) {
+      const m = (lo + hi) / 2
+      if (smoother(m) < y) lo = m
+      else hi = m
+    }
+    return (lo + hi) / 2
+  }
+
+  // shape one leaf from its p and c
   const shape = (lf: Leaf, i: number) => {
-    const e = smoothInOut(lf.t)
-    const theta = Math.PI * e
-    const lift = Math.sin(Math.PI * lf.t)
-    const curl = 0.95 * lift * -lf.dir
+    const theta = Math.PI * lf.p
+    const lift = Math.sin(Math.PI * lf.p)
+    const e = smoother(lf.p)
     const zR = zb + 0.05 + (LEAVES - 1 - i) * GAP
     const zL = zb + 0.05 + i * GAP
-    lf.mesh.position.z = zR + (zL - zR) * e + lift * 1.5
+    lf.mesh.position.z = zR + (zL - zR) * e + lift * 1.2
     const pos = lf.geo.attributes.position as THREE.BufferAttribute
     const cols = SEG_X + 1
+    let xMin = Infinity
+    let xMax = -Infinity
+    let zTop = 0
     for (let row = 0; row <= SEG_Y; row++) {
       let x = 0
       let z = 0
       let prev = 0
       const yN = baseY[row * cols] / (ph - 0.6) + 0.5 // 0 bottom … 1 top
-      const lead = 1 + 0.45 * (0.5 - yN) // the lower corner leads
-      for (let c = 0; c < cols; c++) {
-        const k = row * cols + c
+      const lead = 1 + 0.4 * (1 - 2 * Math.abs(yN - lf.gy)) // the held corner leads
+      const c = lf.c * lead
+      for (let col = 0; col < cols; col++) {
+        const k = row * cols + col
         const sx = baseX[k]
-        if (c > 0) {
+        if (col > 0) {
           const ds = sx - prev
-          const u = sx / L
-          const phi = theta + curl * lead * Math.pow(u, 1.25)
+          const u = (sx - ds / 2) / L
+          const phi = Math.min(Math.PI, Math.max(0, theta + c * (2 * u - 1)))
           x += Math.cos(phi) * ds
           z += Math.sin(phi) * ds
         }
         prev = sx
         pos.setXYZ(k, x, baseY[k], z)
+        if (x < xMin) xMin = x
+        if (x > xMax) xMax = x
+        if (z > zTop) zTop = z
       }
     }
+    lf.xMin = xMin
+    lf.xMax = xMax
+    lf.zTop = zTop
     pos.needsUpdate = true
     lf.geo.computeVertexNormals()
     lf.geo.computeBoundingSphere()
   }
+
+  // edge position (x from the spine) for a given angle progress and bend
+  const edgeAt = (p: number, c: number) => {
+    let x = 0
+    const n = 24
+    for (let k = 0; k < n; k++) {
+      const u = (k + 0.5) / n
+      x += Math.cos(Math.min(Math.PI, Math.max(0, Math.PI * p + c * (2 * u - 1)))) * (L / n)
+    }
+    return x
+  }
+  const dragBend = (p: number, dir: number) => 0.5 * Math.sin(Math.PI * p) * dir
 
   // ── page scans (loaded when the book comes to the front) ──
   let loading: Promise<void> | null = null
@@ -339,10 +408,12 @@ export function buildBook(
     for (const lf of leaves) lf.mesh.visible = show
     if (v < 0.35) {
       // closing: every leaf goes home under the cover
+      held = null
       for (const lf of leaves) {
-        if (lf.t !== 0 || lf.target !== 0) {
-          lf.t = 0
+        if (lf.t !== 0 || lf.target !== 0 || lf.p !== 0 || lf.held) {
+          lf.t = lf.p = lf.c = lf.cOff = 0
           lf.target = 0
+          lf.held = false
           lf.dirty = true
         }
       }
@@ -351,14 +422,81 @@ export function buildBook(
 
   const turned = () => leaves.filter((l) => l.target === 1).length
   const step = (dir: 1 | -1) => {
-    if (!hasPages || open < 0.9) return false
+    if (!hasPages || open < 0.9 || held) return false
     const n = turned()
     const lf = dir > 0 ? leaves[n] : leaves[n - 1]
     if (!lf) return false
     lf.target = dir > 0 ? 1 : 0
-    lf.dir = dir
+    lf.gy = 0.2
     pageTurn(dir)
     return true
+  }
+
+  // ── direct manipulation ──
+  const inv = new THREE.Matrix4()
+  const lray = new THREE.Ray()
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
+  const hitP = new THREE.Vector3()
+  let held: { lf: Leaf; dir: 1 | -1; x0: number; moved: boolean } | null = null
+  const toPage = (r: THREE.Ray) => {
+    root.updateMatrixWorld()
+    inv.copy(root.matrixWorld).invert()
+    lray.copy(r).applyMatrix4(inv)
+    plane.constant = -zb
+    return lray.intersectPlane(plane, hitP)
+  }
+  const grab = (r: THREE.Ray) => {
+    if (!hasPages || open < 0.95 || held) return false
+    const h = toPage(r)
+    if (!h) return false
+    const x = h.x - xh
+    if (Math.abs(h.y) > ph / 2 + 4 || Math.abs(x) > L + 6) return false
+    const n = turned()
+    const dir: 1 | -1 = x >= 0 ? 1 : -1
+    const lf = dir > 0 ? leaves[n] : leaves[n - 1]
+    // a page that is still moving finishes on its own
+    if (!lf || (lf.t !== 0 && lf.t !== 1)) return false
+    held = { lf, dir, x0: Math.max(0.3 * L, Math.abs(x)), moved: false }
+    lf.gy = Math.min(1, Math.max(0, h.y / ph + 0.5))
+    return true
+  }
+  const drag = (r: THREE.Ray) => {
+    if (!held) return
+    const h = toPage(r)
+    if (!h) return
+    const { lf, dir } = held
+    if (!held.moved) {
+      held.moved = true
+      lf.held = true
+      pageTurn(dir)
+    }
+    // the point that was grabbed follows the pointer: scale its travel to the edge
+    const want = Math.max(-L, Math.min(L, ((h.x - xh) / held.x0) * L))
+    // solve p so the edge sits under the pointer (edgeX falls as p grows)
+    let lo = 0
+    let hi = 1
+    for (let k = 0; k < 18; k++) {
+      const m = (lo + hi) / 2
+      if (edgeAt(m, dragBend(m, dir)) > want) lo = m
+      else hi = m
+    }
+    lf.p = (lo + hi) / 2
+    lf.c = dragBend(lf.p, dir)
+    lf.dirty = true
+  }
+  const release = (moved: boolean, vx: number) => {
+    if (!held) return
+    const { lf, dir } = held
+    held = null
+    if (!moved || !lf.held) return
+    lf.held = false
+    // a flick decides on its own; otherwise past halfway it goes over
+    const flick = Math.abs(vx) > 380 ? (vx < 0 ? 1 : 0) : null
+    const to: 0 | 1 = flick ?? (lf.p > 0.5 ? 1 : 0)
+    lf.target = to
+    lf.t = invSmoother(lf.p)
+    lf.cOff = lf.c - freeBend(lf.t)
+    if (to !== (dir > 0 ? 1 : 0)) pageTurn(dir > 0 ? -1 : 1)
   }
 
   leaves.forEach((lf, i) => shape(lf, i))
@@ -379,17 +517,44 @@ export function buildBook(
       return true
     },
     step,
+    grab,
+    drag,
+    release,
     update: (dt) => {
+      let mover: Leaf | null = null
+      let lift = 0
       leaves.forEach((lf, i) => {
-        if (lf.t !== lf.target) {
-          lf.t = lf.target ? Math.min(1, lf.t + dt / TURN) : Math.max(0, lf.t - dt / TURN)
+        if (!lf.held && (lf.t !== lf.target || lf.cOff !== 0)) {
+          if (lf.t !== lf.target) lf.t = lf.target ? Math.min(1, lf.t + dt / TURN) : Math.max(0, lf.t - dt / TURN)
+          lf.cOff *= Math.exp(-7 * dt)
+          if (Math.abs(lf.cOff) < 0.002 || lf.t === lf.target) lf.cOff = lf.t === lf.target ? 0 : lf.cOff
+          lf.p = smoother(lf.t)
+          lf.c = freeBend(lf.t) + lf.cOff
           lf.dirty = true
         }
         if (lf.dirty) {
           shape(lf, i)
           lf.dirty = false
         }
+        // the moving leaf (the one highest off the stack) casts the shadow
+        const moving = lf.held || (lf.p > 0.001 && lf.p < 0.999)
+        lf.front.recv.value = moving ? 0 : 1
+        lf.back.recv.value = moving ? 0 : 1
+        if (moving && lf.zTop > lift) {
+          lift = lf.zTop
+          mover = lf
+        }
       })
+      const m = mover as Leaf | null
+      if (m) {
+        // darker and tighter while the sheet is close to the paper below
+        const k = Math.min(1, lift / (L * 0.25))
+        castR.value.set(Math.max(0, m.xMax) / L, m.xMax > 0 ? 0.3 * k : 0)
+        castL.value.set(Math.max(0, -m.xMin) / L, m.xMin < 0 ? 0.3 * k : 0)
+      } else {
+        castR.value.set(0, 0)
+        castL.value.set(0, 0)
+      }
     },
     dispose: () => {
       for (const lf of leaves) lf.geo.dispose()
