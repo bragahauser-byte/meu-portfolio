@@ -80,29 +80,30 @@ const SILENCE = (() => {
 })()
 const pool: HTMLAudioElement[] = []
 let unlocked = false
+// The silent clip must play UNMUTED: iOS does not count a muted play() as the
+// gesture that frees the element (muted media may always autoplay), so the
+// song that starts ~2 s later used to be refused and nothing was heard.
 function unlockPool() {
   if (unlocked) return
-  unlocked = true
-  for (let i = 0; i < 2; i++) {
+  const tries = [0, 1].map((i) => {
     const a = pool[i] ?? new Audio()
     pool[i] = a
-    if (a.src) continue // already in use
-    a.muted = true
+    if (a.getAttribute("src") && a.src !== SILENCE) return Promise.resolve() // playing a song: already free
+    a.muted = false
     a.src = SILENCE
-    a.play()
-      .then(() => {
+    return a.play().then(() => {
+      if (a.src === SILENCE) {
         a.pause()
-        a.muted = false
-        if (a.src === SILENCE) {
-          a.removeAttribute("src")
-          a.load()
-        }
-      })
-      .catch(() => {
-        a.muted = false
-        unlocked = false
-      })
-  }
+        a.removeAttribute("src")
+        a.load()
+      }
+    })
+  })
+  Promise.all(tries)
+    .then(() => {
+      unlocked = true
+    })
+    .catch(() => undefined) // refused: the next gesture tries again
 }
 function takeAudio(busy: HTMLAudioElement | null) {
   const a = pickAudio(busy)
@@ -176,17 +177,17 @@ export function useTrack(src: string | null) {
 
   // retry after a gesture if autoplay was blocked
   useEffect(() => {
-    const retry = () => {
+    const retry = (e: Event) => {
+      // a finger going down is not yet a gesture that may start sound
+      if (e.type === "pointerdown" && (e as PointerEvent).pointerType !== "mouse") return
       unlockPool()
       if (pendingGesture.current && current.current) start(current.current)
     }
-    window.addEventListener("pointerdown", retry)
-    window.addEventListener("touchend", retry)
-    window.addEventListener("keydown", retry)
+    // touch screens count the lift of the finger as the gesture, not the press
+    const evs = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const
+    for (const ev of evs) window.addEventListener(ev, retry)
     return () => {
-      window.removeEventListener("touchend", retry)
-      window.removeEventListener("pointerdown", retry)
-      window.removeEventListener("keydown", retry)
+      for (const ev of evs) window.removeEventListener(ev, retry)
     }
   }, [start])
 

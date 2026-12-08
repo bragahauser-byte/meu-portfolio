@@ -339,11 +339,11 @@ function FavoritesScene({
 
   useEffect(() => {
     const on = () => unlockSfx()
-    window.addEventListener("pointerdown", on)
-    window.addEventListener("keydown", on)
+    // on phones the gesture that may start sound is the finger lifting
+    const evs = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const
+    for (const ev of evs) window.addEventListener(ev, on)
     return () => {
-      window.removeEventListener("pointerdown", on)
-      window.removeEventListener("keydown", on)
+      for (const ev of evs) window.removeEventListener(ev, on)
     }
   }, [])
 

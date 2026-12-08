@@ -29,9 +29,36 @@ function audio() {
   return ctx
 }
 
+// Phones only wake the AudioContext inside a gesture they count as one: on
+// touch screens that is the lift of the finger (pointerup / touchend), not
+// pointerdown, and iOS also wants a sound actually started in it. So this is
+// called on every kind of gesture, and plays one silent sample until the
+// context runs.
+let audioSessionSet = false
 export function unlockSfx() {
   const c = audio()
-  if (c && c.state === "suspended") void c.resume()
+  if (!c) return
+  if (!audioSessionSet) {
+    audioSessionSet = true
+    // iPhone: without this, Web Audio follows the ring/silent switch and the
+    // site stays mute while the switch is on silent
+    const nav = navigator as Navigator & { audioSession?: { type: string } }
+    try {
+      if (nav.audioSession) nav.audioSession.type = "playback"
+    } catch {
+      /* not supported */
+    }
+  }
+  if (c.state === "running") return
+  void c.resume().catch(() => undefined)
+  try {
+    const src = c.createBufferSource()
+    src.buffer = c.createBuffer(1, 1, c.sampleRate)
+    src.connect(c.destination)
+    src.start(0)
+  } catch {
+    /* closed */
+  }
 }
 
 export function setSfxMuted(m: boolean) {
