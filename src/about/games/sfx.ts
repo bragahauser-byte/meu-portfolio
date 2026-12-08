@@ -35,6 +35,7 @@ function audio() {
 // called on every kind of gesture, and plays one silent sample until the
 // context runs.
 let audioSessionSet = false
+let woken = false // resume() asked inside a gesture: sounds may be queued
 export function unlockSfx() {
   const c = audio()
   if (!c) return
@@ -50,6 +51,7 @@ export function unlockSfx() {
     }
   }
   if (c.state === "running") return
+  woken = true
   void c.resume().catch(() => undefined)
   try {
     const src = c.createBufferSource()
@@ -69,7 +71,10 @@ export function setSfxMuted(m: boolean) {
 function ready() {
   if (muted) return null
   const c = audio()
-  if (!c || c.state !== "running" || !master || !noise) return null
+  // Right after the first tap the context is still waking up: sounds queued
+  // now play the moment it runs, so the sound of that same tap (a swipe, a
+  // page) is not lost on phones.
+  if (!c || c.state === "closed" || (c.state !== "running" && !woken) || !master || !noise) return null
   return c
 }
 
