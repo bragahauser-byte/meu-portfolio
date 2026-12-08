@@ -18,8 +18,8 @@ import { discLift, swoosh, unlockSfx } from "../games/sfx"
 //
 // Motion: every object lives on a slot with a relative index k (0 = in
 // front). Changing item eases every k by ±1 in 0.85 s (cubic in-out); the one
-// that leaves closes on the way out. In front, the object floats and sways a
-// little, turns when dragged (with inertia) and opens on click. Games: a disc
+// that leaves closes on the way out. In front, the object stands still, turns
+// front to back when dragged (settling on one or the other) and opens on click. Games: a disc
 // taken off its hub plays the soundtrack. Albums: the record slides out,
 // spins and plays. Books: the cover opens and the pages turn.
 
@@ -810,7 +810,9 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     grabVx = 0
     if (s?.built?.rig.grab && s.open > 0.95 && !slide) grabbing = s.built.rig.grab(rayAt(e.clientX, e.clientY))
   }
-  const rotating = () => drag.type === "mouse" || (front()?.open ?? 0) > 0.5
+  // one defined movement only: a closed object turns to show its back (and
+  // back again). Open, it is not handled: a record playing is not touched.
+  const rotating = () => drag.type === "mouse" && (front()?.open ?? 0) < 0.02 && !front()?.openTarget
   const onMove = (e: PointerEvent) => {
     if (!drag.on || e.pointerId !== drag.id) {
       if (e.pointerType === "mouse") {
@@ -838,8 +840,6 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return
     const k = 0.006
     s.ry += dx * k
-    s.rx = clamp(s.rx + dy * k, -1.2, 1.2)
-    drag.vx = (dy * k) / dt
     drag.vy = (dx * k) / dt
   }
   const onUp = (e: PointerEvent) => {
@@ -964,7 +964,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     // narrow screens), so an open book or a record out of its sleeve has room
     const aside = k !== 0 ? Math.sign(k) * frontOpen * caseWpx * wpp * (size.w < 900 ? 0.95 : 0.55) : 0
     s.slot.position.set((slotX(k, ak < 1 ? s.left * (1 - ak) + (W_REF / 2) * ak : W_REF / 2) + aside) * depth, bandY() * depth, z)
-    s.slot.rotation.set(0.04, -clamp(k, -1.5, 1.5) * 0.45, 0)
+    s.slot.rotation.set(0.04, -clamp(k, -1.5, 1.5) * 0.3, 0)
     // narrow screens: an open case shrinks to fit beside the anchor
     if (s.built && k === 0 && s.open > 0) {
       const roomPx = size.w - layout.anchor - 16
@@ -972,17 +972,17 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       const f = Math.min(1, roomPx / needPx)
       s.slot.scale.setScalar(1 + (f - 1) * s.open)
     } else s.slot.scale.setScalar(1)
-    // float: a slow bob and sway, a little out of phase per slot
+    // at rest the objects stand still: only a breath of lift, no sway
     const still = reducedMotion ? 0 : 1
-    const bob = Math.sin(time * 0.9 + s.index * 1.3) * 3.2 * still
+    const bob = Math.sin(time * 0.6 + s.index * 1.3) * 1.2 * still
     s.float.position.y = bob
-    s.float.rotation.x = Math.sin(time * 0.7 + s.index) * 0.045 * still
-    s.float.rotation.z = (Math.sin(time * 0.5 + s.index * 0.7) * 0.022 + (k === 0 ? shake * 0.035 * Math.sin(time * 70) : 0)) * still
+    s.float.rotation.x = 0
+    s.float.rotation.z = (k === 0 ? shake * 0.035 * Math.sin(time * 70) : 0) * still
     // presentation: closed faces the camera, open tilts back to show inside
     const o = s.open
     // (fades out as the object opens, so the opening never starts with a jump)
     s.swayAmt += ((k === 0 && !drag.on && !s.openTarget ? 1 : 0) - s.swayAmt) * Math.min(1, dtFrame * 3)
-    const sway = Math.sin(time * 0.33) * 0.1 * smooth(1.5, 4, idle) * still * s.swayAmt * (1 - smooth(0, 0.2, o))
+    const sway = 0
     if (slide && s.ryFrom !== 0 && Math.abs(s.kTo) >= 1) s.ry = s.ryFrom + (nearestTurn(s.ryFrom) - s.ryFrom) * e
     s.spin.rotation.set(s.rx + P.pose.rx * o, s.ry + sway + P.pose.ry * o, 0)
     // shadow
@@ -1059,12 +1059,14 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     // the case in front: opening, drag inertia, discs
     if (s0) {
       if (!drag.on) {
-        s0.ry += drag.vy * dt
-        s0.rx = clamp(s0.rx + drag.vx * dt, -1.2, 1.2)
-        const damp = Math.exp(-3.2 * dt)
-        drag.vx *= damp
-        drag.vy *= damp
-        if (!s0.openTarget) s0.rx *= Math.exp(-0.9 * dt)
+        // released: it settles on its front or its back, whichever the
+        // gesture was heading for, never left standing on its edge
+        const aim = s0.ry + clamp(drag.vy * 0.25, -1.2, 1.2)
+        drag.vx = drag.vy = 0
+        // (opening, it comes back to its front)
+        const rest = s0.openTarget ? Math.round(s0.ry / (2 * Math.PI)) * 2 * Math.PI : Math.round(aim / Math.PI) * Math.PI
+        if (!slide) s0.ry += (rest - s0.ry) * (1 - Math.exp(-7 * dt))
+        s0.rx *= Math.exp(-6 * dt)
         idle += dt
       }
       if (s0.built && (s0.openT !== s0.openTarget || (s0.openTarget === 1 && s0.openT < 1))) {
