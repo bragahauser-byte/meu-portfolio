@@ -408,12 +408,16 @@ export async function buildBook(
   // ── page scans (loaded when the book comes to the front) ──
   let loading: Promise<void> | null = null
   const hasPages = spec.pages.length > 0
+  let base: THREE.Texture[] = [] // p01…p11 as loaded
+  let baseInside: THREE.Texture | null = null
   const prepare = () => {
     if (loading || !hasPages) return
     loading = Promise.all([...spec.pages.map(loadTex), spec.inside ? loadTex(spec.inside) : Promise.resolve(null)])
       .then((tx) => {
         const inside = tx.pop()
         const p = tx as THREE.Texture[]
+        base = p
+        baseInside = inside ?? null
         p.forEach((x) => {
           x.anisotropy = aniso
           textures.push(x)
@@ -543,6 +547,51 @@ export async function buildBook(
   leaves.forEach((lf, i) => shape(lf, i))
   setOpen(0)
 
+  // ── sharper scans while the reader pinches in ──
+  // Only the two pages in view get the 2200 px scan (pNN.hi.webp), and only
+  // while zoomed: twelve of them would not fit a phone's memory.
+  const setPage = (i: number, t: THREE.Texture) => {
+    if (i === -1) insideMat.map = t
+    else if (i === 10) under.mat.map = t
+    else {
+      const lf = leaves[i >> 1]
+      if (i % 2 === 0) {
+        lf.front.mat.map = t
+        lf.back.other.value = t
+      } else {
+        lf.back.mat.map = t
+        lf.front.other.value = t
+      }
+    }
+  }
+  const hiUrl = (url: string) => url.replace(/\.webp$/, ".hi.webp")
+  const hi = new Map<number, THREE.Texture>()
+  let detailGen = 0
+  const detail = (on: boolean) => {
+    const gen = ++detailGen
+    // back to the regular scans
+    for (const [i, t] of hi) {
+      const b = i === -1 ? baseInside : base[i]
+      if (b) setPage(i, b)
+      t.dispose()
+    }
+    hi.clear()
+    if (!on || !hasPages || !base.length) return
+    const n = turned()
+    const inView = [n === 0 ? (spec.inside ? -1 : null) : 2 * (n - 1) + 1, n < LEAVES ? 2 * n : 10].filter((i): i is number => i !== null)
+    for (const i of inView) {
+      const url = i === -1 ? spec.inside! : spec.pages[i]
+      void loadTex(hiUrl(url))
+        .then((t) => {
+          if (gen !== detailGen) return t.dispose()
+          t.anisotropy = aniso
+          hi.set(i, t)
+          setPage(i, t)
+        })
+        .catch(() => undefined)
+    }
+  }
+
   const local = new THREE.Vector3()
   const rig: Rig = {
     root,
@@ -554,13 +603,15 @@ export async function buildBook(
       if (!hasPages) return false
       local.copy(p)
       root.worldToLocal(local)
-      step(local.x > xh ? 1 : -1)
-      return true
+      // the left side with no page turned is the inside of the cover: a tap
+      // there (or past the last page) closes the book, like closing it by hand
+      return step(local.x > xh ? 1 : -1)
     },
     step,
     grab,
     drag,
     release,
+    detail,
     update: (dt) => {
       let mover: Leaf | null = null
       let lift = 0
@@ -598,6 +649,7 @@ export async function buildBook(
       }
     },
     dispose: () => {
+      detail(false)
       for (const lf of leaves) lf.geo.dispose()
     },
   }

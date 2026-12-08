@@ -156,7 +156,7 @@ export const books: Favorite[] = leafableFirst([
   book("design-of-everyday-things", "The Design of Everyday Things", "Don Norman", [22.9, 15.2, 2.7], false, 11, [217, 180, 49], [209, 169, 47]),
   book("thoughts-on-design", "Thoughts on Design", "Paul Rand", [27.3, 21.6, 1.2], true, 11, [128, 128, 128], [134, 134, 134]),
   book("mamba-mentality", "The Mamba Mentality: How I Play", "Kobe Bryant, photographs by Andrew D. Bernstein", [28.2, 23.4, 2.5], true, 0, [21, 21, 21], [82, 80, 75]),
-  book("vignelli-canon", "The Vignelli Canon", "Massimo Vignelli", [21.0, 14.8, 1.1], false, 12, [254, 57, 22], [254, 60, 25]),
+  book("vignelli-canon", "The Vignelli Canon", "Massimo Vignelli", [21.0, 14.8, 1.1], false, 12, [239, 78, 34], [239, 78, 34]),
   book("paul-rand-conversations", "Paul Rand: Conversations with Students", "Michael Kroeger", [20.3, 14.0, 1.2], true, 11, [253, 228, 52], [246, 192, 55]),
   book("ayrton-senna", "Ayrton Senna: Memories and Mementoes from a Life Lived at Full Speed", "Christopher Hilton", [31.0, 22.0, 4.0], true, 0, [53, 48, 35], [96, 79, 37]),
   book("thinking-with-type", "Thinking with Type", "Ellen Lupton", [21.7, 18.0, 2.5], false, 11, [214, 152, 49], [222, 153, 36]),

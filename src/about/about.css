@@ -626,7 +626,7 @@
 
 /* Favorites carousel: neighbours out of focus (blur on each flat face, so the
    boxes stay 3D), the same depth of field as the WebGL games stage */
-.c3d-item[data-far="true"] .face { filter: blur(var(--blur, 0px)); }
+.c3d-item[data-far="true"] .face { filter: grayscale(1) contrast(0.4) brightness(1.4) blur(calc(var(--blur, 0px) * 0.5)); opacity: calc(var(--o, 1) * 0.7); }
 .c3d-stage, .c3d-stage:active, .c3d-item { cursor: default; }
 .c3d-item[data-hover="true"] { cursor: pointer; }
 
@@ -704,3 +704,7 @@
   .about[data-scene='true'] .about-sound-track { max-width: calc(min(46vw, 400px) - 64px); }
   .about[data-scene='true'] .about-bottom { bottom: max(12px, env(safe-area-inset-bottom)); }
 }
+
+/* reading zoom (pinch on an open book): the credits step aside */
+.about-bottom { transition: opacity 260ms var(--ease-standard); }
+.about:has(.games-stage[data-zoom="true"]) .about-bottom { opacity: 0; pointer-events: none; }

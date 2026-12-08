@@ -44,6 +44,7 @@ export type Rig = {
   focus?: () => void // became the item in front (warm up what opening needs)
   tap?: (pointWorld: THREE.Vector3) => boolean // click on the open object
   step?: (dir: 1 | -1) => boolean // arrows / wheel while open
+  detail?: (on: boolean) => void // pinched in close: swap what is in view for sharper scans (and back)
   dispose?: () => void
 }
 
@@ -112,6 +113,7 @@ export type StageLayout = {
   anchor: number // px from the container's left: where the front object's left edge stands
   top: number // px: top of the free band (below the header)
   bottom: number // px: bottom of the free band (above the credits)
+  center?: boolean // phones: the front object stands in the middle, the others stack at both edges
 }
 
 export type StageOptions = {
@@ -223,9 +225,19 @@ const compositeFrag = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vec4 s = texture2D(tScene, vUv);
-    vec4 b = texture2D(tBlur, vUv) * ghost;
-    float a = clamp(texture2D(tMask, vUv).r * 1.15, 0.0, 1.0);
-    vec4 c = mix(s, b, a);
+    vec4 b = texture2D(tBlur, vUv);
+    vec4 m = texture2D(tMask, vUv);
+    // (widened, so no sharp outline of the neighbour is left at its edges)
+    float a = smoothstep(0.0, 0.45, m.r);
+    float back = m.r > 0.001 ? clamp(m.g / m.r, 0.0, 1.0) : 0.0; // 0 = next in line, 1 = the one behind it
+    // Out of focus, a neighbour is only a soft pale form: its colours washed
+    // into a light grey (a hint of them stays), lighter for the one stacked
+    // behind, and fading out towards the edge of the screen.
+    vec3 grey = vec3(0.80) * b.a;
+    vec3 tint = mix(grey, b.rgb, mix(0.22, 0.1, back));
+    float edge = smoothstep(0.0, 0.3, min(vUv.x, 1.0 - vUv.x));
+    vec4 g = vec4(tint, b.a) * ghost * mix(1.0, 0.55, back) * mix(0.25, 1.0, edge);
+    vec4 c = mix(s, g, a);
     if (c.a > 0.0001) c.rgb /= c.a;
     gl_FragColor = c;
     #include <tonemapping_fragment>
@@ -309,9 +321,10 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   // ── renderer ──
   const held = takeHub()
   const renderer = held.hub.renderer
-  // pixel density: at most 1.75, and lowered (never below 1) when the device
-  // cannot hold the frame rate — see `adapt` in the frame loop
-  let dpr = Math.min(window.devicePixelRatio || 1, 1.75)
+  // pixel density: up to 2.5 on phones (small screens, dense displays: at
+  // 1.75 covers and pages looked soft) and 2 elsewhere, lowered (never below
+  // 1) when the device cannot hold the frame rate — see `adapt` in the frame loop
+  let dpr = Math.min(window.devicePixelRatio || 1, Math.min(window.innerWidth, window.innerHeight) < 600 ? 2.5 : 2)
   renderer.setPixelRatio(dpr)
   const canvas = renderer.domElement
   container.appendChild(canvas)
@@ -345,7 +358,8 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy())
 
   // ── render targets: sharp scene, blurred scene, focus mask ──
-  const rtScene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
+  // dense screens need less multisampling (and the memory goes to pixels)
+  const rtScene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: dpr > 2 ? 2 : 4 })
   const rtA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
   const rtB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
   const rtMask = new THREE.WebGLRenderTarget(1, 1)
@@ -360,7 +374,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     blending: THREE.NoBlending,
   })
   const compositeMat = new THREE.ShaderMaterial({
-    uniforms: { tScene: { value: rtScene.texture }, tBlur: { value: rtB.texture }, tMask: { value: rtM2.texture }, ghost: { value: 0.5 } },
+    uniforms: { tScene: { value: rtScene.texture }, tBlur: { value: rtB.texture }, tMask: { value: rtM2.texture }, ghost: { value: 0.75 } },
     vertexShader: quadVert,
     fragmentShader: compositeFrag,
     depthTest: false,
@@ -382,7 +396,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     renderer.setSize(size.w, size.h, false)
     camera.aspect = size.w / size.h
     const band = Math.max(160, layout.bottom - layout.top)
-    const roomRight = Math.max(160, size.w - layout.anchor - 24)
+    const roomRight = layout.center ? size.w * 0.58 / 0.62 : Math.max(160, size.w - layout.anchor - 24)
     const caseHpx = Math.min(band * 0.86, roomRight * 0.62 * (H_REF / W_REF), 640)
     wpp = H_REF / caseHpx
     caseWpx = W_REF / wpp
@@ -405,15 +419,19 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const bandY = () => -((layout.top + layout.bottom) / 2 - size.h / 2) * wpp
 
   // x (world, z = 0 plane) of a slot's centre for relative index k
+  // k = ±1 peeks in at the edge; k = ±2 stands just behind it, a little
+  // further out (a stack: there is more to come); beyond that, off screen.
   const slotX = (k: number, left: number) => {
-    const front = toWorldX(layout.anchor) + left
-    const peek = caseWpx * 0.36
+    const front = layout.center ? toWorldX(size.w / 2) : toWorldX(layout.anchor) + left
+    const peek = layout.center ? Math.max(24, (size.w - caseWpx) / 2 - 10) : caseWpx * 0.36
     const right = toWorldX(size.w - peek + caseWpx / 2)
-    const roomLeft = layout.anchor > caseWpx * 0.55
+    const roomLeft = layout.center || layout.anchor > caseWpx * 0.55
     const leftX = roomLeft ? toWorldX(peek - caseWpx / 2) : toWorldX(-caseWpx * 0.9)
+    const stack = caseWpx * 0.13 * wpp
     const far = W_REF * 1.6
-    if (k >= 0) return k <= 1 ? front + (right - front) * k : right + far * (k - 1)
-    return k >= -1 ? front + (front - leftX) * k : leftX + far * (k + 1)
+    const past = (a: number) => (a <= 1 ? stack * a : stack + far * (a - 1))
+    if (k >= 0) return k <= 1 ? front + (right - front) * k : right + past(k - 1)
+    return k >= -1 ? front + (front - leftX) * k : leftX - past(-k - 1)
   }
 
   // ── slots ──
@@ -641,15 +659,16 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   }
 
   let active = mod(opts.start ?? 0)
+  // how many stand on each side: two (a stack) when there are enough items
+  const reach = n > 4 ? 2 : 1
   const front = () => slots.find((s) => s.kTo === 0 && !s.gone) ?? null
 
   const neighbours = () => {
-    for (const k of [-1, 1]) {
+    for (const k of reach > 1 ? [-2, -1, 1, 2] : [-1, 1]) {
       const idx = mod(active + k)
       if (!slots.some((s) => !s.gone && s.kTo === k && s.index === idx)) makeSlot(idx, k)
     }
-    // warm the next ones further out, release what is far away
-    for (const k of [-2, 2]) void build(mod(active + k)).catch(() => undefined)
+    // release what is far away
     const keep = new Set([-2, -1, 0, 1, 2].map((k) => mod(active + k)))
     for (const s of slots) keep.add(s.index)
     for (const i of [...built.keys()]) if (!keep.has(i)) disposeBuilt(i)
@@ -699,11 +718,11 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     for (const s of slots) {
       s.kFrom = s.k
       s.kTo = s.k - dir
-      if (Math.abs(s.kTo) > 1) s.gone = true
+      if (Math.abs(s.kTo) > reach) s.gone = true
     }
-    // the case that arrives from beyond the edge
-    const inc = makeSlot(mod(active + dir), 2 * dir)
-    inc.kTo = dir
+    // the case that arrives from beyond the edge, at the back of the stack
+    const inc = makeSlot(mod(active + reach * dir), (reach + 1) * dir)
+    inc.kTo = reach * dir
     neighbours()
     slide = { t: 0, dur: reducedMotion ? 0.25 : 0.85 }
     swoosh(dir)
@@ -740,6 +759,37 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     drag.vx = drag.vy = 0
   }
 
+  // ── reading zoom (touch): two fingers bring the open object close ──
+  let zoom = 1
+  let zoomTo = 1
+  const pan = { x: 0, y: 0 } // screen px
+  const panTo = { x: 0, y: 0 }
+  const base0 = { x: 0, y: 0 } // screen px of the front object's centre, before zoom and pan
+  const objPx = { w: 1, h: 1 } // its size on screen, before zoom
+  const touches = new Map<number, { x: number; y: number }>()
+  let pinch: { d0: number; z0: number; mx: number; my: number; ox: number; oy: number } | null = null
+  let gestured = false // pinched or panned: the lift of the finger is not a tap
+  let detailSlot: Slot | null = null
+  const ZMAX = 3.4
+  const canZoom = () => {
+    const f = front()
+    return !!f && f.open > 0.95 && !!f.openTarget && !slide
+  }
+  const clampPan = () => {
+    const lx = Math.max(0, (objPx.w * zoomTo - size.w) / 2 + 24) + (objPx.w * (zoomTo - 1)) / 2
+    const ly = Math.max(0, (objPx.h * zoomTo - size.h) / 2 + 24) + (objPx.h * (zoomTo - 1)) / 2
+    panTo.x = clamp(panTo.x, -lx, lx)
+    panTo.y = clamp(panTo.y, -ly, ly)
+  }
+  const zoomOut = () => {
+    zoomTo = 1
+    panTo.x = panTo.y = 0
+  }
+  const pinchState = () => {
+    const [a, b] = [...touches.values()]
+    return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }
+  }
+
   // ── input ──
   const drag = { on: false, x: 0, y: 0, x0: 0, y0: 0, t0: 0, tl: 0, vx: 0, vy: 0, id: -1, type: "mouse" }
   let grabbing = false // the open object (a page) follows the pointer
@@ -763,7 +813,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     ray.setFromCamera(ndc, camera)
     let best: { slot: Slot | null; disc: number; d: number } = { slot: null, disc: -1, d: Infinity }
     for (const s of slots) {
-      if (s.gone || !s.built || Math.abs(s.k) > 1.2) continue
+      if (s.gone || !s.built || Math.abs(s.k) > 1.2 || !s.slot.visible) continue
       if (s.k === 0 && s.open > 0.6) {
         s.built.rig.discs.forEach((dr, i) => {
           const h = ray.intersectObject(dr.pick, false)[0]
@@ -795,6 +845,24 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
 
   const onDown = (e: PointerEvent) => {
     if (e.pointerType === "mouse" && e.button !== 0) return
+    if (e.pointerType !== "mouse") {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (touches.size === 1) gestured = false
+      if (touches.size >= 2) {
+        canvas.setPointerCapture?.(e.pointerId)
+        if (!canZoom()) return
+        // a second finger: the page in hand (if any) goes back, the pinch begins
+        if (grabbing) {
+          grabbing = false
+          front()?.built?.rig.release?.(true, 0)
+        }
+        drag.on = false
+        gestured = true
+        const p = pinchState()
+        pinch = { d0: p.d, z0: zoomTo, mx: p.mx, my: p.my, ox: base0.x + panTo.x, oy: base0.y + panTo.y }
+        return
+      }
+    }
     unlockSfx()
     drag.on = true
     drag.id = e.pointerId
@@ -808,12 +876,26 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     const s = front()
     grabbing = false
     grabVx = 0
-    if (s?.built?.rig.grab && s.open > 0.95 && !slide) grabbing = s.built.rig.grab(rayAt(e.clientX, e.clientY))
+    if (s?.built?.rig.grab && s.open > 0.95 && !slide && zoomTo < 1.05) grabbing = s.built.rig.grab(rayAt(e.clientX, e.clientY))
   }
   // one defined movement only: a closed object turns to show its back (and
   // back again). Open, it is not handled: a record playing is not touched.
   const rotating = () => drag.type === "mouse" && (front()?.open ?? 0) < 0.02 && !front()?.openTarget
   const onMove = (e: PointerEvent) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pinch) {
+      if (touches.size < 2) return
+      const p = pinchState()
+      const z = clamp((pinch.z0 * p.d) / pinch.d0, 1, ZMAX)
+      // the point between the fingers stays under them
+      zoomTo = zoom = z
+      panTo.x = p.mx - (pinch.mx - pinch.ox) * (z / pinch.z0) - base0.x
+      panTo.y = p.my - (pinch.my - pinch.oy) * (z / pinch.z0) - base0.y
+      clampPan()
+      pan.x = panTo.x
+      pan.y = panTo.y
+      return
+    }
     if (!drag.on || e.pointerId !== drag.id) {
       if (e.pointerType === "mouse") {
         mouse.x = e.clientX
@@ -831,6 +913,16 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     drag.y = e.clientY
     drag.tl = now
     const s = front()
+    // zoomed in: one finger moves the view over the page
+    if (!grabbing && zoomTo > 1.04 && canZoom()) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) >= 6) gestured = true
+      panTo.x += dx
+      panTo.y += dy
+      clampPan()
+      pan.x = panTo.x
+      pan.y = panTo.y
+      return
+    }
     if (grabbing && s?.built?.rig.drag) {
       grabVx = grabVx * 0.6 + (dx / dt) * 0.4
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) >= 4) s.built.rig.drag(rayAt(e.clientX, e.clientY))
@@ -843,6 +935,15 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     drag.vy = (dx * k) / dt
   }
   const onUp = (e: PointerEvent) => {
+    touches.delete(e.pointerId)
+    if (pinch) {
+      if (touches.size < 2) {
+        pinch = null
+        // barely zoomed: back to the whole object
+        if (zoomTo < 1.15) zoomOut()
+      }
+      return
+    }
     if (!drag.on || e.pointerId !== drag.id) return
     drag.on = false
     const dx = e.clientX - drag.x0
@@ -858,6 +959,12 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       if (moved || e.type !== "pointerup") return
     }
     if (e.type !== "pointerup") return
+    if (gestured) return
+    // zoomed in, a tap gives the whole view back
+    if (zoomTo > 1.04 && Math.hypot(dx, dy) < 6) {
+      zoomOut()
+      return
+    }
     if (Math.hypot(dx, dy) < 6 && dt < 800) {
       drag.vx = drag.vy = 0
       const h = pick(e.clientX, e.clientY)
@@ -877,8 +984,9 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       }
       return toggleOpen()
     }
-    // touch: a quick sideways swipe changes game
-    if (!rotating() && Math.abs(dx) > 40 && Math.abs(dx) > 1.4 * Math.abs(dy) && dt < 700) go(dx < 0 ? 1 : -1)
+    // touch: a sideways swipe changes item — a quick flick, or a slower but
+    // clear drag across (a calm swipe used to be ignored past 0.7 s)
+    if (!rotating() && Math.abs(dx) > 1.4 * Math.abs(dy) && ((Math.abs(dx) > 40 && dt < 700) || Math.abs(dx) > 80)) go(dx < 0 ? 1 : -1)
   }
   const onLeave = () => {
     mouse.in = false
@@ -965,13 +1073,28 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     const aside = k !== 0 ? Math.sign(k) * frontOpen * caseWpx * wpp * (size.w < 900 ? 0.95 : 0.55) : 0
     s.slot.position.set((slotX(k, ak < 1 ? s.left * (1 - ak) + (W_REF / 2) * ak : W_REF / 2) + aside) * depth, bandY() * depth, z)
     s.slot.rotation.set(0.04, -clamp(k, -1.5, 1.5) * 0.3, 0)
-    // narrow screens: an open case shrinks to fit beside the anchor
+    // narrow screens: an open case shrinks to fit beside the anchor (centred
+    // on phones: across the whole width)
     if (s.built && k === 0 && s.open > 0) {
-      const roomPx = size.w - layout.anchor - 16
+      const roomPx = layout.center ? size.w - 24 : size.w - layout.anchor - 16
       const needPx = ((s.left * 2) / wpp) * 1.02
       const f = Math.min(1, roomPx / needPx)
       s.slot.scale.setScalar(1 + (f - 1) * s.open)
     } else s.slot.scale.setScalar(1)
+    // reading zoom (pinch): the object in front comes closer about the
+    // fingers; the others step out of the way
+    if (s.kTo === 0 && !slide) {
+      base0.x = s.slot.position.x / wpp + size.w / 2
+      base0.y = size.h / 2 - s.slot.position.y / wpp
+      objPx.w = ((s.left * 2) / wpp) * s.slot.scale.x
+      objPx.h = ((s.built?.rig.spec.h ?? H_REF) / wpp) * s.slot.scale.x
+      if (zoom !== 1 || pan.x || pan.y) {
+        s.slot.scale.multiplyScalar(zoom)
+        s.slot.position.x += pan.x * wpp
+        s.slot.position.y -= pan.y * wpp
+      }
+    }
+    s.slot.visible = k === 0 || zoom < 1.04
     // at rest the objects stand still: only a breath of lift, no sway
     const still = reducedMotion ? 0 : 1
     const bob = Math.sin(time * 0.6 + s.index * 1.3) * 1.2 * still
@@ -991,7 +1114,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     s.shadow.position.set(s.slot.position.x, s.slot.position.y - (hgt / 2) * s.slot.scale.x - 16, s.slot.position.z - 40)
     const wide = (s.left * 2) * s.slot.scale.x
     s.shadow.scale.set(wide * 0.92 + 30 + bob * 2, 15 + 8 * o + bob * 0.6, 1)
-    ;(s.shadow.material as THREE.MeshBasicMaterial).opacity = (0.26 - bob * 0.012 - 0.03 * o) * (1 - 0.65 * Math.min(1, ak))
+    ;(s.shadow.material as THREE.MeshBasicMaterial).opacity = (0.26 - bob * 0.012 - 0.03 * o) * (1 - Math.min(1, ak)) * (s.slot.visible ? 1 : 0)
   }
 
   // Adaptive resolution: if frames keep running long (a slow phone, a weak
@@ -1109,6 +1232,27 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     for (const s of slots) s.built?.rig.update?.(dt, s.open, mouse.in && !drag.on && hover.slot === s && s.kTo === 0 && !slide)
 
     frontOpen = slots.reduce((m, s) => (Math.abs(s.k) < 0.5 ? Math.max(m, s.open) : m), 0)
+    if (zoomTo !== 1 && !canZoom()) {
+      pinch = null
+      zoomOut()
+    }
+    const ez = 1 - Math.exp(-12 * dt)
+    zoom += (zoomTo - zoom) * ez
+    pan.x += (panTo.x - pan.x) * ez
+    pan.y += (panTo.y - pan.y) * ez
+    if (Math.abs(zoom - zoomTo) < 0.002 && Math.abs(pan.x - panTo.x) < 0.3 && Math.abs(pan.y - panTo.y) < 0.3) {
+      zoom = zoomTo
+      pan.x = panTo.x
+      pan.y = panTo.y
+    }
+    const zoomed = zoomTo > 1.04 ? "true" : "false"
+    if (container.dataset.zoom !== zoomed) container.dataset.zoom = zoomed
+    const want = zoomTo > 1.3 ? front() : null
+    if (want !== detailSlot) {
+      detailSlot?.built?.rig.detail?.(false)
+      detailSlot = want
+      want?.built?.rig.detail?.(true)
+    }
     for (const s of slots) place(s, elapsed, e)
     // things move under a still pointer (slides, lids): refresh the hover now and then
     if (mouse.in && !drag.on && ++frameNo % 6 === 0) setHover(pick(mouse.x, mouse.y))
@@ -1148,13 +1292,20 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       renderer.autoClear = false
       // the main pass already updated every matrix this frame
       scene.matrixWorldAutoUpdate = false
-      for (const s of slots) {
+      slots.forEach((s, i) => {
         const w = weight(s)
-        if (w < 0.002) continue
+        // hidden (stepped aside for a zoomed object): no ghost either
+        if (w < 0.002 || !vis[i]) return
         for (const o of slots) o.slot.visible = o === s
-        maskMat.color.setScalar(w)
+        // drawn a little larger than the object, so thin edges seen side-on
+        // (a sleeve, a page block) are inside the blur and never left sharp
+        s.slot.scale.multiplyScalar(1.05)
+        s.slot.updateMatrixWorld(true)
+        maskMat.color.setRGB(w, w * smooth(1, 2, Math.abs(s.k)), 0)
         renderer.render(scene, camera)
-      }
+        s.slot.scale.multiplyScalar(1 / 1.05)
+        s.slot.updateMatrixWorld(true)
+      })
       renderer.autoClear = true
       scene.matrixWorldAutoUpdate = true
       slots.forEach((s, i) => {

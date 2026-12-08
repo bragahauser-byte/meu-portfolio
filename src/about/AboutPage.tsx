@@ -173,11 +173,8 @@ export default function AboutPage({
           </p>
         </div>
         <div ref={col4Ref} className="about-col" data-col="4" style={{ "--i": 3 } as CSSProperties}>
-          <p className="about-title">
-            <button type="button" className="about-link" onClick={() => onNavigate("about")}>
-              Favorites
-            </button>
-          </p>
+          {/* a heading, not a link: only Albums, Books and Games react */}
+          <p className="about-title">Favorites</p>
           {categories.map((c) => (
             <p key={c}>
               <button
