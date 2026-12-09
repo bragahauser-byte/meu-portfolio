@@ -132,6 +132,41 @@ export function buildRecord(
     depthWrite: !coloured,
     side: THREE.FrontSide,
   })
+  // The sheen a lamp draws on a record: two opposite fans of light across the
+  // grooves, pointing at the light, fixed in the room while the disc turns
+  // under them (uRot cancels the spin), finely broken by the turns of the
+  // groove. Three's anisotropic BRDF alone barely shows it with the camera
+  // straight on, which left the disc reading as flat black.
+  const sheen = { uRot: { value: 0 }, uLight: { value: Math.atan2(260, -180) } }
+  vinylMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uRot = sheen.uRot
+    sh.uniforms.uLight = sheen.uLight
+    sh.fragmentShader = sh.fragmentShader
+      .replace("void main() {", "uniform float uRot;\nuniform float uLight;\nvoid main() {")
+      .replace(
+        "#include <opaque_fragment>",
+        `{
+          vec2 dp = vMapUv * 2.0 - 1.0;
+          float dr = length(dp);
+          float ang = atan(dp.y, dp.x) + uRot;
+          float fan = pow(abs(cos(ang - uLight)), 18.0);
+          float wide = pow(abs(cos(ang - uLight)), 3.0);
+          // grooved bands only (the glossy gaps between tracks stay dark)
+          float grooves = smoothstep(0.24, 0.3, roughnessFactor);
+          // turns of the groove: visible rings where the screen can hold them
+          float ring = 0.75 + 0.25 * sin(dr * 760.0);
+          float aa = clamp(1.0 - fwidth(dr * 760.0) * 0.35, 0.0, 1.0);
+          ring = mix(0.75, ring, aa);
+          float inDisc = smoothstep(0.335, 0.35, dr) * (1.0 - smoothstep(0.975, 0.985, dr));
+          float lit = (fan * 0.55 + wide * 0.08) * grooves * ring * inDisc;
+          outgoingLight += vec3(0.92, 0.95, 1.0) * lit * 0.32;
+          // the lead-in at the rim: a thin bright bevel
+          outgoingLight += vec3(0.5) * smoothstep(0.965, 0.985, dr) * (1.0 - smoothstep(0.99, 1.0, dr)) * (0.25 + 0.75 * wide) * 0.35;
+        }
+        #include <opaque_fragment>`,
+      )
+  }
+  vinylMat.customProgramCacheKey = () => "vinyl-sheen"
   const vinylGeo = planarUV(new THREE.RingGeometry(LABEL_R - 0.5, DISC_R, 256, 1), DISC_R)
   const top = new THREE.Mesh(vinylGeo, vinylMat)
   top.position.z = T / 2
@@ -140,8 +175,8 @@ export function buildRecord(
   bottom.position.z = -T / 2
   // the label area under the paper is vinyl too (seen through clear pressings)
   const rimMat = new THREE.MeshPhysicalMaterial({
-    color: coloured ? new THREE.Color().setRGB(disc.color![0] / 255, disc.color![1] / 255, disc.color![2] / 255, THREE.SRGBColorSpace) : 0x0c0c0d,
-    roughness: 0.3,
+    color: coloured ? new THREE.Color().setRGB(disc.color![0] / 255, disc.color![1] / 255, disc.color![2] / 255, THREE.SRGBColorSpace) : 0x161617,
+    roughness: 0.22,
     clearcoat: 0.5,
     transparent: coloured,
     opacity: disc.opacity ?? 1,
@@ -169,6 +204,7 @@ export function buildRecord(
     rim.renderOrder = 2
   }
   body.rotation.z = (seed % 628) / 100
+  sheen.uRot.value = body.rotation.z
 
   // ── contact shadow on the cover ──
   // a soft disc of shade where the record hangs over the sleeve, offset away
@@ -265,6 +301,7 @@ export function buildRecord(
       // a turntable gets up to speed in about a second, coasts down slower
       spin += (target - spin) * (1 - Math.exp(-(target > spin ? 2.4 : 1.2) * dt))
       body.rotation.z -= spin * dt
+      sheen.uRot.value = body.rotation.z
     },
     dispose: () => {
       sleeveGeo.dispose()

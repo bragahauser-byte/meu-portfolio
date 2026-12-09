@@ -16,8 +16,22 @@ const VOLUME = 0.8
 const gens = new WeakMap<HTMLAudioElement, number>()
 const genOf = (a: HTMLAudioElement) => gens.get(a) ?? 0
 
+// iOS Safari ignores audio.volume (it always reads 1): fades are impossible
+// there, so a song that would fade out is stopped at once instead of playing
+// at full volume over the next one.
+const volumeWorks = (() => {
+  try {
+    const a = new Audio()
+    a.volume = 0.5
+    return a.volume === 0.5
+  } catch {
+    return true
+  }
+})()
+
 function fade(audio: HTMLAudioElement, to: number, ms: number) {
   const gen = genOf(audio)
+  if (!volumeWorks) return Promise.resolve()
   return new Promise<void>((resolve) => {
     const from = audio.volume
     const t0 = performance.now()
@@ -41,6 +55,7 @@ function release(audio: HTMLAudioElement) {
 }
 
 function fadeOutAndRelease(audio: HTMLAudioElement, ms = FADE_MS) {
+  if (!volumeWorks) return release(audio)
   const gen = genOf(audio)
   fade(audio, 0, ms).then(() => {
     if (genOf(audio) === gen) release(audio)
@@ -123,6 +138,54 @@ function pickAudio(busy: HTMLAudioElement | null) {
   return a
 }
 
+// ── Starting a song inside the tap ──
+// The song comes in after the record has landed (~2 s) or the disc is out,
+// i.e. outside the gesture. iOS only lets an element sound later if play()
+// was called on it inside a gesture, so the stage calls primeTrack() from the
+// tap itself: the real song starts there, muted, and useTrack unmutes it
+// (from the top) when its moment comes. No silent clip, no autoplay.
+let primed: { src: string; el: HTMLAudioElement; t: number } | null = null
+let liveEl: HTMLAudioElement | null = null // what the page is playing now
+const soundOff = () => {
+  try {
+    return localStorage.getItem(MUTE_KEY) === "off"
+  } catch {
+    return false
+  }
+}
+export function primeTrack(src: string | null | undefined) {
+  if (!src || soundOff()) return
+  if (primed?.src === src) return
+  // already sounding (the other disc of the same game): nothing to start
+  if (liveEl && !liveEl.paused && liveEl.src === new URL(src, location.href).href) return
+  dropPrimed()
+  const a = takeAudio(liveEl)
+  a.muted = true
+  a.loop = true
+  a.preload = "auto"
+  a.src = src
+  a.play().catch(() => undefined)
+  unlocked = true
+  primed = { src, el: a, t: performance.now() }
+  // not claimed (the visitor closed the record first): let it go
+  const p = primed
+  window.setTimeout(() => {
+    if (primed === p) dropPrimed()
+  }, 8000)
+}
+function dropPrimed() {
+  if (!primed) return
+  const el = primed.el
+  primed = null
+  if (el !== liveEl) release(el)
+}
+function claimPrimed(src: string) {
+  if (!primed || primed.src !== src) return null
+  const el = primed.el
+  primed = null
+  return el
+}
+
 export function useTrack(src: string | null) {
   const [muted, setMuted] = useState(() => {
     try {
@@ -156,20 +219,34 @@ export function useTrack(src: string | null) {
     if (!src || muted) {
       if (old) {
         fadeOutAndRelease(old)
-        current.current = null
+        current.current = liveEl = null
       }
+      if (!src) dropPrimed()
       setPlaying(false)
       return
     }
     const t = window.setTimeout(() => {
       if (old) fadeOutAndRelease(old)
+      // started muted inside the tap (see primeTrack): from the top, with sound
+      const own = claimPrimed(src)
+      if (own) {
+        current.current = liveEl = own
+        try {
+          own.currentTime = 0
+        } catch {
+          /* not seekable yet */
+        }
+        own.muted = false
+        start(own)
+        return
+      }
       // streamed, not downloaded up front: play() fetches only what is needed
       const audio = takeAudio(old)
       audio.muted = false
       audio.preload = "none"
       audio.loop = true
       audio.src = src
-      current.current = audio
+      current.current = liveEl = audio
       start(audio)
     }, old ? SETTLE_MS : 120)
     return () => window.clearTimeout(t)
@@ -196,12 +273,22 @@ export function useTrack(src: string | null) {
     () => () => {
       const a = current.current
       if (a) fadeOutAndRelease(a, 300)
-      current.current = null
+      current.current = liveEl = null
+      dropPrimed()
     },
     [],
   )
 
   const toggle = useCallback(() => {
+    // turning the sound on: start the song inside this tap (iOS)
+    if (muted && src) {
+      try {
+        localStorage.setItem(MUTE_KEY, "on")
+      } catch {
+        /* ignore */
+      }
+      primeTrack(src)
+    }
     setMuted((m) => {
       try {
         localStorage.setItem(MUTE_KEY, m ? "on" : "off")
@@ -210,7 +297,7 @@ export function useTrack(src: string | null) {
       }
       return !m
     })
-  }, [])
+  }, [muted, src])
 
   return { playing: playing && !muted, muted, toggle }
 }

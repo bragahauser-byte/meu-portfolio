@@ -126,6 +126,9 @@ export type StageOptions = {
   onActive?: (index: number) => void
   onMusic?: (index: number | null) => void
   onOpen?: (open: boolean) => void
+  // inside the tap that will lead to music (opening a record, taking a disc
+  // out): phones only let sound start later if it was started in a gesture
+  onGesture?: (index: number) => void
 }
 
 export type ObjectStage = {
@@ -228,15 +231,19 @@ const compositeFrag = /* glsl */ `
     vec4 b = texture2D(tBlur, vUv);
     vec4 m = texture2D(tMask, vUv);
     // (widened, so no sharp outline of the neighbour is left at its edges)
-    float a = smoothstep(0.0, 0.45, m.r);
+    float a = smoothstep(0.02, 0.6, m.r);
     float back = m.r > 0.001 ? clamp(m.g / m.r, 0.0, 1.0) : 0.0; // 0 = next in line, 1 = the one behind it
-    // Out of focus, a neighbour is only a soft pale form: its colours washed
-    // into a light grey (a hint of them stays), lighter for the one stacked
-    // behind, and fading out towards the edge of the screen.
-    vec3 grey = vec3(0.80) * b.a;
-    vec3 tint = mix(grey, b.rgb, mix(0.22, 0.1, back));
-    float edge = smoothstep(0.0, 0.3, min(vUv.x, 1.0 - vUv.x));
-    vec4 g = vec4(tint, b.a) * ghost * mix(1.0, 0.55, back) * mix(0.25, 1.0, edge);
+    // Out of focus, a neighbour is a soft pale slab: its shape is the blurred
+    // silhouette (the mask), filled with a light grey that keeps only a hint
+    // of its colours, lighter for the one stacked behind and fading towards
+    // the edge of the screen. It is not built from the blurred picture: HDR
+    // glints and clear plastic (more light than coverage) turned into bright
+    // blocks and holes there.
+    vec3 hue = b.a > 0.02 ? clamp(b.rgb / b.a, 0.0, 1.0) : vec3(0.8);
+    vec3 tint = mix(vec3(0.8), hue, mix(0.2, 0.08, back));
+    float edge = smoothstep(0.0, 0.14, min(vUv.x, 1.0 - vUv.x));
+    float ga = ghost * mix(1.0, 0.55, back) * mix(0.45, 1.0, edge);
+    vec4 g = vec4(tint * ga, ga);
     vec4 c = mix(s, g, a);
     if (c.a > 0.0001) c.rgb /= c.a;
     gl_FragColor = c;
@@ -362,9 +369,11 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const rtScene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: dpr > 2 ? 2 : 4 })
   const rtA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
   const rtB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
-  const rtMask = new THREE.WebGLRenderTarget(1, 1)
-  const rtM1 = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
-  const rtM2 = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  // the focus mask in half float: at 8 bits its soft edges, widened in the
+  // composite, broke into visible steps (pale blocks at the neighbours' feet)
+  const rtMask = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  const rtM1 = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
+  const rtM2 = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
   const blurMat = new THREE.ShaderMaterial({
     uniforms: { tex: { value: null }, dir: { value: new THREE.Vector2() } },
     vertexShader: quadVert,
@@ -568,6 +577,10 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     scene.add(shadow)
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }))
     hit.visible = true
+    // hit areas live on layer 1: the raycaster sees them, the renders (scene
+    // and focus mask) do not — the mask draws every mesh it is given in
+    // white, and an invisible hit area became a pale hole in a neighbour
+    hit.layers.set(1)
     spin.add(hit)
     const s: Slot = {
       index,
@@ -745,6 +758,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       s.openT = invert(to ? P.curve : P.close, y)
     }
     s.openTarget = to
+    if (to && items[s.index].music === "open") opts.onGesture?.(s.index)
     snapped = false
     closing = !to
     if (!to) {
@@ -805,6 +819,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   let frontOpen = 0
   let dtFrame = 0.016
   const ray = new THREE.Raycaster()
+  ray.layers.enableAll()
   const ndc = new THREE.Vector2()
 
   const pick = (cx: number, cy: number) => {
@@ -1000,6 +1015,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       return
     }
     s.disc = i
+    opts.onGesture?.(s.index)
     discLift()
     music(s.index)
   }
@@ -1260,7 +1276,13 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   }
 
   // ── render: sharp scene, blurred copy, per-case focus mask, composite ──
-  const weight = (s: Slot) => smooth(0.08, 0.92, Math.min(1, Math.abs(s.k)))
+  // How out of focus a case is, from where it stands (k). The change happens
+  // in a narrow band near the edge: a case is fully sharp for most of its way
+  // across and turns into a ghost only as it reaches its place at the side
+  // (and the one arriving sharpens just after it leaves the edge). Spread over
+  // the whole slide, both spent most of it half sharp, half pale: the white
+  // veil seen over the covers while moving between games.
+  const weight = (s: Slot) => smooth(0.7, 0.96, Math.min(1, Math.abs(s.k)))
   const blurPass = (src: THREE.Texture, srcW: number, srcH: number, dst: THREE.WebGLRenderTarget, dx: number, dy: number) => {
     quad.material = blurMat
     blurMat.uniforms.tex.value = src
@@ -1314,8 +1336,9 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       })
       scene.overrideMaterial = null
     }
-    blurPass(rtMask.texture, lw, lh, rtM1, 1.2, 0)
-    blurPass(rtM1.texture, lw, lh, rtM2, 0, 1.2)
+    // (wide enough that the mask's third-size silhouette leaves no stair steps)
+    blurPass(rtMask.texture, lw, lh, rtM1, 2.4, 0)
+    blurPass(rtM1.texture, lw, lh, rtM2, 0, 2.4)
 
     renderer.setRenderTarget(null)
     quad.material = compositeMat

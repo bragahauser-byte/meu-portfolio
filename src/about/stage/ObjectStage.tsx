@@ -7,6 +7,7 @@ import { gamesItems, gamesProfile } from "../games/profile"
 import { albumsItems, albumsProfile } from "../albums/profile"
 import { booksItems, booksProfile } from "../books/profile"
 import { prepareWear } from "../games/wear"
+import { primeTrack } from "../useTrack"
 
 // Called by the About page when the visitor is idle there: the WebGL context,
 // its reflection environment and the game cases' wear (drawn in a worker) are
@@ -98,6 +99,8 @@ export default function ObjectStage({
       reducedMotion,
       onActive: (i) => cb.current.onActive(i),
       onMusic: (i) => cb.current.onMusic(i),
+      // the song that this tap will lead to starts now, muted (iOS)
+      onGesture: (i) => primeTrack(kind === "albums" ? items[i]?.track?.src : items[i]?.game?.ost?.src),
     })
     stage.current = s
     void s.ready.then(() => setReady(true))

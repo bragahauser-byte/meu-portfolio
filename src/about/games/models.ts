@@ -391,6 +391,7 @@ export function buildDisc(spec: DiscSpec, label: THREE.Texture | null, keyDir: T
   const pick = new THREE.Mesh(new THREE.CircleGeometry(DISC_R + 4, 48), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, opacity: 0, side: THREE.DoubleSide }))
   pick.position.z = T / 2
   pick.name = "pick"
+  pick.layers.set(1) // for the raycaster only (see stage.ts, hit areas)
   body.add(pick)
 
   return { group, body, pick }
