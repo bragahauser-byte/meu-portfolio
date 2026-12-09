@@ -64,6 +64,27 @@ function fadeOutAndRelease(audio: HTMLAudioElement, ms = FADE_MS) {
 
 const MUTE_KEY = "portfolio:sound"
 
+// ── Diagnostics: add ?audio-debug to the address to see, on the phone
+// itself, what the browser answers to each attempt to play ──
+const debugOn = typeof location !== "undefined" && location.search.includes("audio-debug")
+let debugBox: HTMLDivElement | null = null
+export function alog(msg: string) {
+  if (!debugOn) return
+  if (!debugBox) {
+    debugBox = document.createElement("div")
+    debugBox.style.cssText =
+      "position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;max-height:40vh;overflow:auto;" +
+      "font:11px/1.35 monospace;background:rgba(0,0,0,.82);color:#fff;padding:8px;border-radius:6px;pointer-events:none"
+    document.body.appendChild(debugBox)
+  }
+  const line = document.createElement("div")
+  line.textContent = (performance.now() / 1000).toFixed(1) + "s " + msg
+  debugBox.appendChild(line)
+  debugBox.scrollTop = debugBox.scrollHeight
+}
+const short = (src: string) => src.split("/").slice(-2).join("/")
+const errName = (e: unknown) => (e instanceof Error ? e.name + ": " + e.message : String(e)).slice(0, 90)
+
 // iOS Safari lets an <audio> element play without a gesture only once that
 // element has played inside one. The song starts ~2 s after the tap (when the
 // record has landed), outside the gesture — so two elements are unlocked on
@@ -164,7 +185,24 @@ export function primeTrack(src: string | null | undefined) {
   a.loop = true
   a.preload = "auto"
   a.src = src
-  a.play().catch(() => undefined)
+  a.play().then(
+    () => alog("prime ok " + short(src)),
+    (e) => alog("prime refused " + short(src) + " — " + errName(e)),
+  )
+  // iOS Safari does not count pointerup (where the stage handles a tap) as a
+  // gesture that may start sound — only touchend and click are. Both come
+  // right after it: play() again there, on the same element, so it is freed.
+  const again = (e: Event) => {
+    if (primed?.el !== a && liveEl !== a) return
+    a.play().then(
+      () => alog("prime ok on " + e.type),
+      (err) => alog("prime refused on " + e.type + " — " + errName(err)),
+    )
+  }
+  for (const ev of ["touchend", "click"]) window.addEventListener(ev, again, { capture: true, once: true })
+  window.setTimeout(() => {
+    for (const ev of ["touchend", "click"]) window.removeEventListener(ev, again, { capture: true })
+  }, 1500)
   unlocked = true
   primed = { src, el: a, t: performance.now() }
   // not claimed (the visitor closed the record first): let it go
@@ -203,11 +241,13 @@ export function useTrack(src: string | null) {
     return audio
       .play()
       .then(() => {
+        alog("PLAYING " + short(audio.src) + (audio.muted ? " (muted!)" : "") + " vol=" + audio.volume.toFixed(2))
         pendingGesture.current = false
         setPlaying(true)
         return fade(audio, VOLUME, FADE_MS)
       })
-      .catch(() => {
+      .catch((e) => {
+        alog("play refused " + short(audio.src) + " — " + errName(e) + " (waiting for a tap)")
         pendingGesture.current = true
         setPlaying(false)
       })
@@ -229,6 +269,7 @@ export function useTrack(src: string | null) {
       if (old) fadeOutAndRelease(old)
       // started muted inside the tap (see primeTrack): from the top, with sound
       const own = claimPrimed(src)
+      alog("song due: " + short(src) + (own ? " (primed in the tap)" : " (not primed)"))
       if (own) {
         current.current = liveEl = own
         try {

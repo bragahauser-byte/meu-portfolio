@@ -33,7 +33,10 @@ export function albumsProfile(items: Favorite[]): Profile {
       const it = items[index]
       const v = it.vinyl!
       const seed = hash(it.slug)
-      const age = ageOf(v.year)
+      // Studio objects: every record is shown as new — clean print, clean
+      // vinyl. The years of wear (ring marks, stains, scuffs, dust) read as
+      // dirt at this size, not as history, and fought the covers' own art.
+      const age = 0 * ageOf(v.year)
       // the scans only feed the aging maps (drawn off the main thread when it can)
       const maps = await recordMaps({ front: v.front, back: v.back, label: v.label, age, seed, disc: v.disc })
       return buildRecord(maps, {

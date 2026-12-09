@@ -9,6 +9,8 @@
 // The AudioContext only starts after a real gesture (browser rule), so the
 // first sound of a visit is never forced.
 
+import { alog } from "../useTrack"
+
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
 let noise: AudioBuffer | null = null
@@ -51,6 +53,7 @@ export function unlockSfx() {
     }
   }
   if (c.state === "running") return
+  if (!woken) alog("sfx context " + c.state + " — waking")
   woken = true
   void c.resume().catch(() => undefined)
   try {

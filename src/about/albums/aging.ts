@@ -331,7 +331,7 @@ export function ageSleeve(img: CanvasImageSource, age: number, seed: number, sid
 
   // ── scuffs and shelf scratches ──
   const scuffs: [number, number, number, number, number][] = []
-  const nS = Math.round(80 + 900 * a)
+  const nS = Math.round(900 * a)
   const shelfA = (r() - 0.5) * 0.4
   for (let n = 0; n < nS; n++) {
     const shelf = r() < 0.6
@@ -460,7 +460,7 @@ export function ageLabel(img: CanvasImageSource, age: number, seed: number) {
     }
     x.putImageData(id, 0, 0)
   }
-  const n = Math.round(4 + 46 * h)
+  const n = Math.round(46 * h)
   x.lineCap = "round"
   for (let i = 0; i < n; i++) {
     const ang = r() * Math.PI * 2
@@ -555,7 +555,7 @@ export function vinylMaps(seed: number, age: number, style: { color?: [number, n
   // scratches: mostly along the grooves (slid in and out of sleeves), some
   // across them; dust specks
   const px = V / (2 * DISC_R)
-  const nScr = Math.round(6 + 120 * a * a)
+  const nScr = Math.round(120 * a * a)
   cx.lineCap = rx.lineCap = ax.lineCap = "round"
   for (let n = 0; n < nScr; n++) {
     const along = r() < 0.7
@@ -582,7 +582,7 @@ export function vinylMaps(seed: number, age: number, style: { color?: [number, n
       x.stroke()
     }
   }
-  const nDust = Math.round(30 + 500 * a)
+  const nDust = Math.round(500 * a)
   for (let n = 0; n < nDust; n++) {
     const ang = r() * Math.PI * 2
     const rr = (LABEL_R + r() * (DISC_R - LABEL_R)) * px

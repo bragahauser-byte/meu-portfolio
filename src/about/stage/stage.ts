@@ -200,6 +200,7 @@ type Slot = {
   discLift: number[]
   discSpin: number[]
   swayAmt: number
+  tilt: { x: number; y: number; z: number } // leaning towards the pointer (see "presentation")
   left: number // distance from the case's centre to its left edge (mm), live
   gone: boolean
 }
@@ -240,9 +241,11 @@ const compositeFrag = /* glsl */ `
     // glints and clear plastic (more light than coverage) turned into bright
     // blocks and holes there.
     vec3 hue = b.a > 0.02 ? clamp(b.rgb / b.a, 0.0, 1.0) : vec3(0.8);
-    vec3 tint = mix(vec3(0.8), hue, mix(0.2, 0.08, back));
+    // the page is pure white (#fff): the ghost is that white barely lowered,
+    // a whisper of the object's colour in it — a tonal step, not a grey patch
+    vec3 tint = mix(vec3(0.945), hue, mix(0.1, 0.04, back));
     float edge = smoothstep(0.0, 0.14, min(vUv.x, 1.0 - vUv.x));
-    float ga = ghost * mix(1.0, 0.55, back) * mix(0.45, 1.0, edge);
+    float ga = ghost * mix(1.0, 0.6, back) * mix(0.35, 1.0, edge);
     vec4 g = vec4(tint * ga, ga);
     vec4 c = mix(s, g, a);
     if (c.a > 0.0001) c.rgb /= c.a;
@@ -606,6 +609,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       discLift: [],
       discSpin: [],
       swayAmt: 0,
+      tilt: { x: 0, y: 0, z: 0 },
       left: W_REF / 2,
       gone: false,
     }
@@ -805,7 +809,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   }
 
   // ── input ──
-  const drag = { on: false, x: 0, y: 0, x0: 0, y0: 0, t0: 0, tl: 0, vx: 0, vy: 0, id: -1, type: "mouse" }
+  const drag = { on: false, x: 0, y: 0, x0: 0, y0: 0, lx: 0, ly: 0, t0: 0, tl: 0, vx: 0, vy: 0, id: -1, type: "mouse" }
   let grabbing = false // the open object (a page) follows the pointer
   let grabVx = 0
   let idle = 0
@@ -814,7 +818,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   let closing = false
   let opened = false
   let hover: { slot: Slot | null; disc: number } = { slot: null, disc: -1 }
-  const mouse = { x: 0, y: 0, in: false }
+  const mouse = { x: 0, y: 0, in: false, lx: 0, ly: 0 } // lx, ly: on the canvas
   let frameNo = 0
   let frontOpen = 0
   let dtFrame = 0.016
@@ -884,6 +888,11 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     drag.type = e.pointerType
     drag.x = drag.x0 = e.clientX
     drag.y = drag.y0 = e.clientY
+    {
+      const r = canvas.getBoundingClientRect()
+      drag.lx = e.clientX - r.left
+      drag.ly = e.clientY - r.top
+    }
     drag.t0 = drag.tl = performance.now()
     drag.vx = drag.vy = 0
     idle = 0
@@ -915,6 +924,9 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       if (e.pointerType === "mouse") {
         mouse.x = e.clientX
         mouse.y = e.clientY
+        const r = canvas.getBoundingClientRect()
+        mouse.lx = e.clientX - r.left
+        mouse.ly = e.clientY - r.top
         mouse.in = true
         setHover(pick(e.clientX, e.clientY))
       }
@@ -1123,7 +1135,44 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     s.swayAmt += ((k === 0 && !drag.on && !s.openTarget ? 1 : 0) - s.swayAmt) * Math.min(1, dtFrame * 3)
     const sway = 0
     if (slide && s.ryFrom !== 0 && Math.abs(s.kTo) >= 1) s.ry = s.ryFrom + (nearestTurn(s.ryFrom) - s.ryFrom) * e
-    s.spin.rotation.set(s.rx + P.pose.rx * o, s.ry + sway + P.pose.ry * o, 0)
+    // Leaning towards the pointer: the object in front, closed, answers the
+    // cursor over it like something held lightly — the point under the
+    // cursor sinks a little (a few degrees at the edges) and the whole object
+    // comes a touch closer. On a touch screen a finger resting on it does the
+    // same while it stays put, and lets go when it lifts: nothing stays
+    // tilted. Eased in and out, never with a jump; off with reduced motion.
+    {
+      let tx = 0
+      let ty = 0
+      let on = 0
+      if (k === 0 && !reducedMotion && !s.openTarget && s.open < 0.02 && !slide && zoomTo < 1.05 && objPx.w > 0) {
+        let px = NaN
+        let py = NaN
+        if (mouse.in && !drag.on && hover.slot === s && hover.disc < 0) {
+          px = mouse.lx
+          py = mouse.ly
+        } else if (drag.on && drag.type !== "mouse" && touches.size === 1 && Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 14) {
+          px = drag.lx
+          py = drag.ly
+        }
+        if (px === px) {
+          const nx = clamp((px - base0.x) / (objPx.w / 2), -1, 1)
+          const ny = clamp((py - base0.y) / (objPx.h / 2), -1, 1)
+          if (Math.abs(nx) < 1.05 && Math.abs(ny) < 1.05) {
+            tx = ny * 0.075
+            ty = nx * 0.1
+            on = 1
+          }
+        }
+      }
+      const tl = s.tilt
+      const kIn = 1 - Math.exp(-(on ? 7 : 4.5) * dtFrame)
+      tl.x += (tx - tl.x) * kIn
+      tl.y += (ty - tl.y) * kIn
+      tl.z += (on * 10 - tl.z) * kIn
+    }
+    s.float.position.z = s.tilt.z
+    s.spin.rotation.set(s.rx + P.pose.rx * o + s.tilt.x, s.ry + sway + P.pose.ry * o + s.tilt.y, 0)
     // shadow
     const spec = s.built?.rig.spec
     const hgt = spec?.h ?? H_REF

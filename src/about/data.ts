@@ -58,9 +58,9 @@ const rgb = (c: number[]) => `rgb(${c[0]} ${c[1]} ${c[2]})`
 // coloured pressings (the rest are black vinyl)
 const pressing: Record<string, VinylColor> = {
   aaa: { color: [222, 222, 218], opacity: 0.8, marble: true }, // clear with black smoke
-  nurture: { color: [244, 246, 244], opacity: 0.34 }, // crystal clear
-  "minecraft-volume-alpha": { color: [38, 186, 62], opacity: 0.8 }, // translucent green
-  "the-new-abnormal": { color: [214, 22, 38], opacity: 0.86 }, // translucent red
+  nurture: { color: [226, 234, 232], opacity: 0.5 }, // crystal clear (a little body, or it vanishes on the white page)
+  "minecraft-volume-alpha": { color: [26, 150, 48], opacity: 0.93 }, // translucent green: dense, light only shows through at the edge
+  "the-new-abnormal": { color: [178, 14, 28], opacity: 0.95 }, // deep translucent red (over white it read pink at 0.86)
 }
 
 function album(
