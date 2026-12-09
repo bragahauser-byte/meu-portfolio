@@ -37,7 +37,8 @@ const PEEK_HOVER = 30
 const CLEAR = W / 2 + 151 + 9 // disc centre once its edge has left the mouth
 const LIFT = D / 2 + T / 2 + 8 // height of the disc's centre over the cover when it lies on it
 const REST_X = W * 0.64 // where it settles: over the right third of the cover
-const TILT = 0.13 // rad: the near edge tips up to clear the corner
+const TILT = 0.24 // rad: the disc turns its face towards the viewer and the light as it comes out
+const RISE = 46 // mm: how far towards the viewer it comes before settling onto the cover
 const RPM = (33.333 / 60) * Math.PI * 2
 
 const tex = (c: TexSource, srgb: boolean, aniso: number) => {
@@ -236,8 +237,11 @@ export function buildRecord(
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(CLEAR * 0.62, 0, 0),
       new THREE.Vector3(CLEAR, 0, 0),
-      new THREE.Vector3(CLEAR + 20, 0, LIFT * 0.65),
-      new THREE.Vector3(REST_X + 46, 0, LIFT),
+      // free of the sleeve it comes forward, towards the viewer, in an arc...
+      new THREE.Vector3(CLEAR + 14, 0, RISE * 0.55),
+      new THREE.Vector3(REST_X + 70, 0, RISE),
+      // ...and is laid down over the cover, the last stretch slow
+      new THREE.Vector3(REST_X + 12, 0, LIFT + 6),
       new THREE.Vector3(REST_X, 0, LIFT),
     ],
     false,
@@ -268,14 +272,18 @@ export function buildRecord(
     // still inside (or crossing) the mouth: stays exactly in the sleeve's plane
     const z = open < uClear ? 0 : Math.max(0, pt.z)
     discGroup.position.set(x, 0, z)
-    const h = Math.min(1, z / LIFT)
-    discGroup.rotation.y = TILT * Math.sin(Math.PI * h) * (pt.x > REST_X + 20 ? 1 : 0.4)
+    // turned towards the viewer while it is up in the air, flat again as it
+    // lands (follows the height of the arc, so it never snaps)
+    const h = Math.min(1, Math.max(0, (z - LIFT) / (RISE - LIFT)))
+    discGroup.rotation.y = TILT * Math.sin((Math.PI / 2) * h)
+    discGroup.rotation.x = -0.06 * Math.sin((Math.PI / 2) * h)
     // shadow: only once the disc is over the card
     const over = z > 0.5 && x - DISC_R < W / 2
     const u = shadeMat.uniforms
     u.uC.value.set(x + lx * (z + 6), ly * (z + 6))
-    u.uSoft.value = 3 + z * 1.3
-    u.uOp.value = over ? 0.34 * Math.min(1, z / (LIFT * 0.5)) : 0
+    // higher up: wider, softer, lighter; closer: tighter and denser
+    u.uSoft.value = 3 + z * 0.9
+    u.uOp.value = over ? 0.34 * Math.min(1, z / (LIFT * 0.5)) * (1 - 0.55 * Math.min(1, Math.max(0, (z - LIFT) / (RISE - LIFT)))) : 0
     shade.visible = u.uOp.value > 0.002
   }
   const setOpen = (t: number) => {
@@ -297,7 +305,7 @@ export function buildRecord(
         if (open < 0.25) place()
       }
       // only once it has landed on the cover (never inside the sleeve)
-      const target = open > 0.995 ? RPM : 0
+      const target = open > 0.97 ? RPM : 0
       // a turntable gets up to speed in about a second, coasts down slower
       spin += (target - spin) * (1 - Math.exp(-(target > spin ? 2.4 : 1.2) * dt))
       body.rotation.z -= spin * dt

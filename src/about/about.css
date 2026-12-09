@@ -626,7 +626,7 @@
 
 /* Favorites carousel: neighbours out of focus (blur on each flat face, so the
    boxes stay 3D), the same depth of field as the WebGL games stage */
-.c3d-item[data-far="true"] .face { filter: grayscale(1) contrast(0.25) brightness(1.6) blur(calc(var(--blur, 0px) * 0.5)); opacity: calc(var(--o, 1) * 0.5); }
+.c3d-item[data-far="true"] .face { opacity: var(--o, 1); }
 .c3d-stage, .c3d-stage:active, .c3d-item { cursor: default; }
 .c3d-item[data-hover="true"] { cursor: pointer; }
 

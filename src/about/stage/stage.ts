@@ -145,6 +145,24 @@ const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)
 }
+// The carousel's move: cubic-bezier(0.65, 0, 0.2, 1) — it gathers itself
+// gently, travels, and spends its last third settling (a long, soft landing
+// rather than a symmetric in-out or a spring)
+const bez = (p1: number, p2: number) => (u: number) => 3 * (1 - u) * (1 - u) * u * p1 + 3 * (1 - u) * u * u * p2 + u * u * u
+const bx = bez(0.65, 0.2)
+const by = bez(0, 1)
+export const glide = (t: number) => {
+  if (t <= 0) return 0
+  if (t >= 1) return 1
+  let lo = 0
+  let hi = 1
+  for (let i = 0; i < 22; i++) {
+    const m = (lo + hi) / 2
+    if (bx(m) < t) lo = m
+    else hi = m
+  }
+  return by((lo + hi) / 2)
+}
 export const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 export const outCubic = (t: number) => 1 - Math.pow(1 - t, 3)
 
@@ -226,28 +244,19 @@ const compositeFrag = /* glsl */ `
   uniform sampler2D tBlur;
   uniform sampler2D tMask;
   uniform float ghost;
+  uniform float edgeW;
   varying vec2 vUv;
   void main() {
     vec4 s = texture2D(tScene, vUv);
-    vec4 b = texture2D(tBlur, vUv);
-    vec4 m = texture2D(tMask, vUv);
-    // (widened, so no sharp outline of the neighbour is left at its edges)
-    float a = smoothstep(0.02, 0.6, m.r);
-    float back = m.r > 0.001 ? clamp(m.g / m.r, 0.0, 1.0) : 0.0; // 0 = next in line, 1 = the one behind it
-    // Out of focus, a neighbour is a soft pale slab: its shape is the blurred
-    // silhouette (the mask), filled with a light grey that keeps only a hint
-    // of its colours, lighter for the one stacked behind and fading towards
-    // the edge of the screen. It is not built from the blurred picture: HDR
-    // glints and clear plastic (more light than coverage) turned into bright
-    // blocks and holes there.
-    vec3 hue = b.a > 0.02 ? clamp(b.rgb / b.a, 0.0, 1.0) : vec3(0.8);
-    // the page is pure white (#fff): the ghost is that white barely lowered,
-    // a whisper of the object's colour in it — a tonal step, not a grey patch
-    vec3 tint = mix(vec3(0.945), hue, mix(0.1, 0.04, back));
-    float edge = smoothstep(0.0, 0.14, min(vUv.x, 1.0 - vUv.x));
-    float ga = ghost * mix(1.0, 0.6, back) * mix(0.35, 1.0, edge);
-    vec4 g = vec4(tint * ga, ga);
-    vec4 c = mix(s, g, a);
+    // Every object is drawn as itself, wherever it stands: no ghost, no
+    // pale or blurred copy mixed in as it moves (that crossfade, run while
+    // a case travelled, was the white flash between items). The carousel's
+    // continuation is told only by the screen's own edges: the picture thins
+    // out there, so what shows through is the page's real white (#fff) —
+    // fixed to the screen, never to an object.
+    float ex = min(vUv.x, 1.0 - vUv.x);
+    float fade = (1.0 - smoothstep(0.0, edgeW, ex)) * 0.62;
+    vec4 c = s * (1.0 - fade * fade * (3.0 - 2.0 * fade));
     if (c.a > 0.0001) c.rgb /= c.a;
     gl_FragColor = c;
     #include <tonemapping_fragment>
@@ -386,7 +395,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     blending: THREE.NoBlending,
   })
   const compositeMat = new THREE.ShaderMaterial({
-    uniforms: { tScene: { value: rtScene.texture }, tBlur: { value: rtB.texture }, tMask: { value: rtM2.texture }, ghost: { value: 0.75 } },
+    uniforms: { tScene: { value: rtScene.texture }, tBlur: { value: rtB.texture }, tMask: { value: rtM2.texture }, ghost: { value: 0.75 }, edgeW: { value: 0.1 } },
     vertexShader: quadVert,
     fragmentShader: compositeFrag,
     depthTest: false,
@@ -741,7 +750,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     const inc = makeSlot(mod(active + reach * dir), (reach + 1) * dir)
     inc.kTo = reach * dir
     neighbours()
-    slide = { t: 0, dur: reducedMotion ? 0.25 : 0.85 }
+    slide = { t: 0, dur: reducedMotion ? 0.25 : 0.95 }
     swoosh(dir)
     idle = 0
     onActive?.(active)
@@ -1094,7 +1103,11 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const place = (s: Slot, time: number, e: number) => {
     const k = s.k
     const ak = Math.abs(k)
-    const z = -(Math.min(ak, 2) ** 2) * 120
+    // travelling cases dip back a little mid-way (deepest halfway, none at
+    // either end), so a change of item reads as objects moved in a room, not
+    // pictures sliding along a line
+    const travel = slide && s.kFrom !== s.kTo ? Math.sin(Math.PI * slide.t) : 0
+    const z = -(Math.min(ak, 2) ** 2) * 120 - travel * 70
     const depth = (dist - z) / dist
     // while the object in front is open its neighbours step aside (further on
     // narrow screens), so an open book or a record out of its sleeve has room
@@ -1179,7 +1192,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     s.shadow.position.set(s.slot.position.x, s.slot.position.y - (hgt / 2) * s.slot.scale.x - 16, s.slot.position.z - 40)
     const wide = (s.left * 2) * s.slot.scale.x
     s.shadow.scale.set(wide * 0.92 + 30 + bob * 2, 15 + 8 * o + bob * 0.6, 1)
-    ;(s.shadow.material as THREE.MeshBasicMaterial).opacity = (0.26 - bob * 0.012 - 0.03 * o) * (1 - Math.min(1, ak)) * (s.slot.visible ? 1 : 0)
+    ;(s.shadow.material as THREE.MeshBasicMaterial).opacity = (0.26 - bob * 0.012 - 0.03 * o) * (1 - 0.45 * Math.min(1, ak)) * (s.slot.visible ? 1 : 0)
   }
 
   // Adaptive resolution: if frames keep running long (a slow phone, a weak
@@ -1218,7 +1231,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     let e = 1
     if (slide) {
       slide.t = Math.min(1, slide.t + dt / slide.dur)
-      e = inOut(slide.t)
+      e = reducedMotion ? inOut(slide.t) : glide(slide.t)
     }
     for (const s of [...slots]) {
       s.k = s.kFrom + (s.kTo - s.kFrom) * e
@@ -1343,51 +1356,6 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     renderer.setRenderTarget(rtScene)
     renderer.clear()
     renderer.render(scene, camera)
-
-    // blurred layer (two rounds of a separable blur at a third of the size)
-    const lw = rtA.width
-    const lh = rtA.height
-    blurPass(rtScene.texture, rtScene.width, rtScene.height, rtA, 3, 0)
-    blurPass(rtA.texture, lw, lh, rtB, 0, 1.6)
-    blurPass(rtB.texture, lw, lh, rtA, 1.6, 0)
-    blurPass(rtA.texture, lw, lh, rtB, 0, 1.6)
-
-    // mask: each case drawn flat in its out-of-focus weight
-    renderer.setRenderTarget(rtMask)
-    renderer.clear()
-    const any = slots.some((s) => weight(s) > 0.002)
-    if (any) {
-      scene.overrideMaterial = maskMat
-      const vis = slots.map((s) => s.slot.visible)
-      for (const s of slots) s.shadow.visible = false
-      renderer.autoClear = false
-      // the main pass already updated every matrix this frame
-      scene.matrixWorldAutoUpdate = false
-      slots.forEach((s, i) => {
-        const w = weight(s)
-        // hidden (stepped aside for a zoomed object): no ghost either
-        if (w < 0.002 || !vis[i]) return
-        for (const o of slots) o.slot.visible = o === s
-        // drawn a little larger than the object, so thin edges seen side-on
-        // (a sleeve, a page block) are inside the blur and never left sharp
-        s.slot.scale.multiplyScalar(1.05)
-        s.slot.updateMatrixWorld(true)
-        maskMat.color.setRGB(w, w * smooth(1, 2, Math.abs(s.k)), 0)
-        renderer.render(scene, camera)
-        s.slot.scale.multiplyScalar(1 / 1.05)
-        s.slot.updateMatrixWorld(true)
-      })
-      renderer.autoClear = true
-      scene.matrixWorldAutoUpdate = true
-      slots.forEach((s, i) => {
-        s.slot.visible = vis[i]
-        s.shadow.visible = true
-      })
-      scene.overrideMaterial = null
-    }
-    // (wide enough that the mask's third-size silhouette leaves no stair steps)
-    blurPass(rtMask.texture, lw, lh, rtM1, 2.4, 0)
-    blurPass(rtM1.texture, lw, lh, rtM2, 0, 2.4)
 
     renderer.setRenderTarget(null)
     quad.material = compositeMat
