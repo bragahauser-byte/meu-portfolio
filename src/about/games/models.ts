@@ -450,7 +450,9 @@ function materials(spec: CaseSpec, wrap: THREE.Texture, wear?: Wear): Mats {
     roughness: translucent ? 0.2 : 0.38,
     metalness: 0,
     clearcoat: translucent ? 0.6 : 0.3,
-    clearcoatRoughness: 0.2,
+    // polypropylene: a moulded gloss that gives a narrow, controlled
+    // highlight on the rims, rougher on the opaque (PS2) black
+    clearcoatRoughness: translucent ? 0.14 : 0.24,
     transparent: translucent,
     opacity: translucent ? Math.min(0.85, spec.opacity + 0.18) : 1,
     side: THREE.DoubleSide,

@@ -159,12 +159,15 @@ function pickAudio(busy: HTMLAudioElement | null) {
   return a
 }
 
-// ── Starting a song inside the tap ──
+// ── Freeing the song inside the tap ──
 // The song comes in after the record has landed (~2 s) or the disc is out,
 // i.e. outside the gesture. iOS only lets an element sound later if play()
-// was called on it inside a gesture, so the stage calls primeTrack() from the
-// tap itself: the real song starts there, muted, and useTrack unmutes it
-// (from the top) when its moment comes. No silent clip, no autoplay.
+// was called on it, unmuted, inside a gesture: the stage calls primeTrack()
+// from the tap, and the real song element is played and paused again in the
+// same moment (no frame of it is heard). That frees the element; useTrack
+// plays it, from the top, when its moment comes.
+// It used to start muted and be unmuted later: WebKit pauses media that is
+// unmuted outside a gesture, so on iPhone the record turned in silence.
 let primed: { src: string; el: HTMLAudioElement; t: number } | null = null
 let liveEl: HTMLAudioElement | null = null // what the page is playing now
 const soundOff = () => {
@@ -181,30 +184,31 @@ export function primeTrack(src: string | null | undefined) {
   if (liveEl && !liveEl.paused && liveEl.src === new URL(src, location.href).href) return
   dropPrimed()
   const a = takeAudio(liveEl)
-  a.muted = true
+  a.muted = false
   a.loop = true
   a.preload = "auto"
   a.src = src
-  a.play().then(
-    () => alog("prime ok " + short(src)),
-    (e) => alog("prime refused " + short(src) + " — " + errName(e)),
-  )
-  // iOS Safari does not count pointerup (where the stage handles a tap) as a
-  // gesture that may start sound — only touchend and click are. Both come
-  // right after it: play() again there, on the same element, so it is freed.
-  const again = (e: Event) => {
-    if (primed?.el !== a && liveEl !== a) return
-    a.play().then(
-      () => alog("prime ok on " + e.type),
-      (err) => alog("prime refused on " + e.type + " — " + errName(err)),
+  const free = (how: string) => {
+    // only while it is still waiting for its moment
+    if (primed?.el !== a || !a.paused) return
+    const p = a.play()
+    a.pause()
+    p.then(
+      () => alog("freed on " + how + " " + short(src)),
+      (e) => alog((e instanceof DOMException && e.name === "AbortError" ? "freed on " : "refused on ") + how + " — " + errName(e)),
     )
   }
+  // iOS Safari does not count pointerup (where the stage handles a tap) as a
+  // gesture that may start sound — only touchend and click are. Both come
+  // right after it: free the element there too.
+  const again = (e: Event) => free(e.type)
   for (const ev of ["touchend", "click"]) window.addEventListener(ev, again, { capture: true, once: true })
   window.setTimeout(() => {
     for (const ev of ["touchend", "click"]) window.removeEventListener(ev, again, { capture: true })
   }, 1500)
   unlocked = true
   primed = { src, el: a, t: performance.now() }
+  free("tap")
   // not claimed (the visitor closed the record first): let it go
   const p = primed
   window.setTimeout(() => {
@@ -237,6 +241,14 @@ export function useTrack(src: string | null) {
   const pendingGesture = useRef(false)
 
   const start = useCallback((audio: HTMLAudioElement) => {
+    // the interface shows what the element really does: if the system stops
+    // it (a call, another app, the screen locking) "playing" goes too
+    audio.onplaying = () => {
+      if (current.current === audio) setPlaying(true)
+    }
+    audio.onpause = () => {
+      if (current.current === audio) setPlaying(false)
+    }
     audio.volume = 0
     return audio
       .play()
@@ -278,6 +290,7 @@ export function useTrack(src: string | null) {
           /* not seekable yet */
         }
         own.muted = false
+        own.loop = true
         start(own)
         return
       }

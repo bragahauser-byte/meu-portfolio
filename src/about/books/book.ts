@@ -122,6 +122,21 @@ function stripes(w: number, h: number, vertical: boolean, seed: number, base: st
     if (vertical) x.fillRect(i, 0, 1, h)
     else x.fillRect(0, i, w, 1)
   }
+  // the sheets nearest the boards sit in their shade, and a long edge of
+  // paper is never one flat tone along its length: two very soft washes
+  const across = vertical ? x.createLinearGradient(0, 0, w, 0) : x.createLinearGradient(0, 0, 0, h)
+  across.addColorStop(0, "rgba(70,60,48,0.10)")
+  across.addColorStop(0.12, "rgba(70,60,48,0)")
+  across.addColorStop(0.88, "rgba(70,60,48,0)")
+  across.addColorStop(1, "rgba(70,60,48,0.10)")
+  x.fillStyle = across
+  x.fillRect(0, 0, w, h)
+  const along = vertical ? x.createLinearGradient(0, 0, 0, h) : x.createLinearGradient(0, 0, w, 0)
+  along.addColorStop(0, "rgba(110,96,76,0.05)")
+  along.addColorStop(0.5, "rgba(255,255,255,0.03)")
+  along.addColorStop(1, "rgba(110,96,76,0.06)")
+  x.fillStyle = along
+  x.fillRect(0, 0, w, h)
   return c
 }
 
@@ -226,7 +241,7 @@ export async function buildBook(
 ): Promise<{ rig: Rig; textures: THREE.Texture[] }> {
   const seed = hash(spec.title)
   // The binding takes the cover's own dominant colour, read from the scan
-  // (sRGB components): spine, board edges, the stained page edges — never a
+  // (sRGB components): spine, boards and their edges — never a
   // generic white. Pages inside stay paper.
   const domS = dominant(cover.image as CanvasImageSource | undefined, spec.tone)
   const dom = domS.clone().convertSRGBToLinear()
@@ -250,18 +265,22 @@ export async function buildBook(
   const xh = -w / 2 + s // hinge of the leaves
 
   const root = new THREE.Group()
-  const paper = new THREE.Color(0.95, 0.93, 0.88)
+  // Each book's paper has its own shade, bright white to warm cream, picked
+  // once from its title (sRGB for the canvases, linear for the materials)
+  const pr = rng(seed + 31)()
+  const sheet = new THREE.Color().setRGB(0.955 - pr * 0.02, 0.945 - pr * 0.04, 0.915 - pr * 0.09)
+  const paper = sheet.clone().convertSRGBToLinear()
 
   // ── boards ──
   const boardEdge = new THREE.MeshStandardMaterial({ color: dom.clone().multiplyScalar(0.82), roughness: 0.8 })
   // printed paper over board: the paper's grain in the light, a soft satin
   // sheen (laminated on paperbacks, a little rougher on cloth-backed boards)
   const grain = paperGrain()
-  const coverMat = new THREE.MeshPhysicalMaterial({ map: cover, roughness: hard ? 0.66 : 0.52, clearcoat: hard ? 0.06 : 0.28, clearcoatRoughness: 0.45, bumpMap: grain, bumpScale: 0.35, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new THREE.Color(1, 1, 1) })
+  const coverMat = new THREE.MeshPhysicalMaterial({ map: cover, roughness: hard ? 0.68 : 0.6, clearcoat: hard ? 0.04 : 0.14, clearcoatRoughness: 0.55, bumpMap: grain, bumpScale: 0.35, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new THREE.Color(1, 1, 1) })
   const insideMat = new THREE.MeshStandardMaterial({ map: placeholder(), color: hard ? spec.tone.clone().lerp(paper, 0.55) : paper.clone(), roughness: 0.9 })
-  const backMat = new THREE.MeshPhysicalMaterial({ map: ct(backC), roughness: hard ? 0.66 : 0.52, clearcoat: hard ? 0.06 : 0.28, clearcoatRoughness: 0.45, bumpMap: grain, bumpScale: 0.35 })
+  const backMat = new THREE.MeshPhysicalMaterial({ map: ct(backC), roughness: hard ? 0.68 : 0.6, clearcoat: hard ? 0.04 : 0.14, clearcoatRoughness: 0.55, bumpMap: grain, bumpScale: 0.35 })
   const backInside = new THREE.MeshStandardMaterial({ color: paper, roughness: 0.9 })
-  const spineMat = new THREE.MeshPhysicalMaterial({ map: ct(spineC), roughness: 0.6, clearcoat: hard ? 0 : 0.2 })
+  const spineMat = new THREE.MeshPhysicalMaterial({ map: ct(spineC), roughness: 0.64, clearcoat: hard ? 0 : 0.1, clearcoatRoughness: 0.55, bumpMap: grain, bumpScale: 0.3 })
 
   const pivot = new THREE.Group() // front cover hinge
   const zClosed = d / 2 - t / 2
@@ -277,16 +296,16 @@ export async function buildBook(
   root.add(pivot, backBoard, spine)
 
   // ── page block ──
-  // Stained edges: the outside of the page block is sprayed in the cover's
-  // own colour (as fine editions are), so the book reads as one designed
-  // object from every side; the pages inside stay paper.
-  // (a shade darker than the cover: an edge catches less light than a face)
-  const stain = domS.clone().multiplyScalar(0.9)
-  const stainHex = `#${stain.getHexString(THREE.LinearSRGBColorSpace)}`
-  const edgeV = ct(stripes(Math.max(16, Math.round(pd * 8)), 64, true, seed, stainHex))
-  const edgeH = ct(stripes(64, Math.max(16, Math.round(pd * 8)), false, seed + 1, stainHex))
-  const edgeX = new THREE.MeshStandardMaterial({ map: edgeV, roughness: 0.95 })
-  const edgeY = new THREE.MeshStandardMaterial({ map: edgeH, roughness: 0.95 })
+  // Two materials, as on the real thing: the binding (boards, spine and
+  // their edges) carries the cover's colour; the block of pages is paper on
+  // its three open sides — head, tail and fore-edge — a stack of sheets in
+  // this book's paper, never the cover's colour.
+  const sheetHex = `#${sheet.getHexString(THREE.LinearSRGBColorSpace)}`
+  const edgeV = ct(stripes(Math.max(16, Math.round(pd * 8)), 64, true, seed, sheetHex))
+  const edgeH = ct(stripes(64, Math.max(16, Math.round(pd * 8)), false, seed + 1, sheetHex))
+  // matte, with the paper's grain catching the light across the sheets
+  const edgeX = new THREE.MeshStandardMaterial({ map: edgeV, roughness: 0.93, bumpMap: grain, bumpScale: 0.2 })
+  const edgeY = new THREE.MeshStandardMaterial({ map: edgeH, roughness: 0.93, bumpMap: grain, bumpScale: 0.2 })
   // shadow the moving leaf casts on the pages under it, per side:
   // x = how far out it reaches (0…1 of the page), y = strength
   const castR = { value: new THREE.Vector2(0, 0) }

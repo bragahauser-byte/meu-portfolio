@@ -105,6 +105,10 @@ export function buildRecord(
       bumpScale: 1.1,
       metalness: 0,
       specularIntensity: 0.7,
+      // the press varnish over the ink: a thin, rough coat that lifts the
+      // print a little where the light grazes it (card, never gloss)
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.62,
       sheen: 0.3,
       sheenRoughness: 0.7,
       sheenColor: new THREE.Color(1, 1, 1),
@@ -132,8 +136,9 @@ export function buildRecord(
     metalness: 0,
     anisotropy: 0.85,
     anisotropyMap: T_(vm.aniso),
-    clearcoat: coloured ? 0.4 : 0.15,
-    clearcoatRoughness: 0.2,
+    clearcoat: coloured ? 0.4 : 0.18,
+    // pressed PVC is smooth: a crisper coat draws a tighter line of light
+    clearcoatRoughness: 0.14,
     specularIntensity: 0.9,
     transparent: clear,
     opacity: disc.opacity ?? 1,

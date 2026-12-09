@@ -145,23 +145,23 @@ const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)
 }
-// The carousel's move: cubic-bezier(0.65, 0, 0.2, 1) — it gathers itself
-// gently, travels, and spends its last third settling (a long, soft landing
-// rather than a symmetric in-out or a spring)
 const bez = (p1: number, p2: number) => (u: number) => 3 * (1 - u) * (1 - u) * u * p1 + 3 * (1 - u) * u * u * p2 + u * u * u
-const bx = bez(0.65, 0.2)
-const by = bez(0, 1)
-export const glide = (t: number) => {
+// Carousel steps: the objects set off at once and spend the second half of
+// the move settling (cubic-bezier(.22,.61,.24,1)): the arrival in front is
+// the slow part, with no overshoot and nothing after it.
+const ax = bez(0.22, 0.24)
+const ay = bez(0.61, 1)
+export const arrive = (t: number) => {
   if (t <= 0) return 0
   if (t >= 1) return 1
   let lo = 0
   let hi = 1
   for (let i = 0; i < 22; i++) {
     const m = (lo + hi) / 2
-    if (bx(m) < t) lo = m
+    if (ax(m) < t) lo = m
     else hi = m
   }
-  return by((lo + hi) / 2)
+  return ay((lo + hi) / 2)
 }
 export const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 export const outCubic = (t: number) => 1 - Math.pow(1 - t, 3)
@@ -788,6 +788,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
 
   // ── carousel ──
   let slide: { t: number; dur: number } | null = null
+  let slideEndAt = 0
   const onActive = opts.onActive
   let musicTimer = 0
   const music = (i: number | null) => {
@@ -913,7 +914,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   let closing = false
   let opened = false
   let hover: { slot: Slot | null; disc: number } = { slot: null, disc: -1 }
-  const mouse = { x: 0, y: 0, in: false, lx: 0, ly: 0 } // lx, ly: on the canvas
+  const mouse = { x: 0, y: 0, in: false, lx: 0, ly: 0, t: 0 } // lx, ly: on the canvas
   let frameNo = 0
   let frontOpen = 0
   let dtFrame = 0.016
@@ -1023,6 +1024,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
         mouse.lx = e.clientX - r.left
         mouse.ly = e.clientY - r.top
         mouse.in = true
+        mouse.t = performance.now()
         setHover(pick(e.clientX, e.clientY))
       }
       return
@@ -1189,17 +1191,22 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const place = (s: Slot, time: number, e: number) => {
     const k = s.k
     const ak = Math.abs(k)
-    // travelling cases dip back a little mid-way (deepest halfway, none at
-    // either end), so a change of item reads as objects moved in a room, not
-    // pictures sliding along a line
-    const travel = slide && s.kFrom !== s.kTo ? Math.sin(Math.PI * slide.t) : 0
-    const z = -(Math.min(ak, 2) ** 2) * 120 - travel * 70
+    // One trajectory, as on a wheel turning about a vertical axis (studied on
+    // belinatti.com/playground): depth and turn are functions of the slot's
+    // place k alone, never of time, so an object that travels does not dip
+    // back mid-way and come forward again on arrival. Both curves flatten at
+    // k = 0 (cosine / sine of a quarter turn): the front object arrives with
+    // no last push towards the viewer, only the slide's own deceleration.
+    const u = Math.min(ak, 1)
+    const bend = 1 - Math.cos((u * Math.PI) / 2) + Math.max(0, Math.min(ak, 2.5) - 1) * 1.6
+    const z = -bend * 120
     const depth = (dist - z) / dist
     // while the object in front is open its neighbours step aside (further on
     // narrow screens), so an open book or a record out of its sleeve has room
     const aside = k !== 0 ? Math.sign(k) * frontOpen * caseWpx * wpp * (size.w < 900 ? 0.95 : 0.55) : 0
     s.slot.position.set((slotX(k, ak < 1 ? s.left * (1 - ak) + (W_REF / 2) * ak : W_REF / 2, ak < 1 ? s.zf * (1 - ak) : 0) + aside) * depth, bandY() * depth, z)
-    s.slot.rotation.set(0.04, -clamp(k, -1.5, 1.5) * 0.3, 0)
+    const turn = Math.sin((u * Math.PI) / 2) + Math.max(0, Math.min(ak, 1.5) - 1) * 0.5
+    s.slot.rotation.set(0.04, -Math.sign(k) * turn * 0.3, 0)
     // narrow screens: an open case shrinks to fit beside the anchor (centred
     // on phones: across the whole width)
     if (s.built && k === 0 && s.open > 0) {
@@ -1248,7 +1255,9 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       if (k === 0 && !reducedMotion && !s.openTarget && s.open < 0.02 && !slide && zoomTo < 1.05 && objPx.w > 0) {
         let px = NaN
         let py = NaN
-        if (mouse.in && !drag.on && hover.slot === s && hover.disc < 0) {
+        // a cursor resting where the new object lands does not lean it: only
+        // a pointer that moves after the slide does (no push on arrival)
+        if (mouse.in && mouse.t > slideEndAt && !drag.on && hover.slot === s && hover.disc < 0) {
           px = mouse.lx
           py = mouse.ly
         } else if (drag.on && drag.type !== "mouse" && touches.size === 1 && Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 14) {
@@ -1321,7 +1330,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     let e = 1
     if (slide) {
       slide.t = Math.min(1, slide.t + dt / slide.dur)
-      e = reducedMotion ? inOut(slide.t) : glide(slide.t)
+      e = reducedMotion ? inOut(slide.t) : arrive(slide.t)
     }
     for (const s of [...slots]) {
       s.k = s.kFrom + (s.kTo - s.kFrom) * e
@@ -1335,6 +1344,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     }
     if (slide && slide.t >= 1) {
       slide = null
+      slideEndAt = performance.now()
       front()?.built?.rig.focus?.()
       for (const s of [...slots]) {
         s.k = s.kFrom = s.kTo
