@@ -45,6 +45,7 @@ type Mats = {
   insert: THREE.Material // printed paper
   film: THREE.Material // clear sleeve over the paper
   paperBack: THREE.Material
+  throughPaper: THREE.Material
 }
 
 // Case geometry depends only on the platform, never on the game: the same
@@ -518,7 +519,12 @@ function materials(spec: CaseSpec, wrap: THREE.Texture, wear?: Wear): Mats {
     film.roughness = 0.3
   }
   const paperBack = new THREE.MeshStandardMaterial({ color: srgb(spec.inner), roughness: 0.8 })
-  return { shell, panel, detail, insert, film, paperBack }
+  // the back of the printed insert, seen from inside the case through the
+  // clear plastic: the cover art mirrored and paled by the paper it shows
+  // through
+  const tint = srgb(spec.plastic).lerp(new THREE.Color(1, 1, 1), 0.45)
+  const throughPaper = new THREE.MeshPhysicalMaterial({ map: wrap, color: tint, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  return { shell, panel, detail, insert, film, paperBack, throughPaper }
 }
 
 // Outline of one half, seen from outside: rounder corners on the opening
@@ -753,6 +759,18 @@ export function buildCase(platform: PlatformId, wrap: THREE.Texture, labels: (TH
     const layers = coverLayers(W - e.lipW - 0.8, H - 2 * e.lipW - 0.8, SPINE_U1, 1, M, SLEEVE_GAP)
     layers.position.set((W - e.lipW) / 2 - 0.2, 0, t / 2)
     lid.add(layers)
+    // Clear cases (PS4, PS5 — same Blu-ray "Elite" moulding — and Xbox 360):
+    // open, the inside of the front cover shows the insert from behind, the
+    // art reversed. PS2's black case hides it, so it has none.
+    // (the same slice of the scan, seen from behind: mirrored), laid on the
+    // inner floor of the lid and tinted by the plastic it shows through
+    if (spec.opacity < 1) {
+      const through = insertPlane(W - e.lipW - 2.4, H - 2 * e.lipW - 2.4, 1, SPINE_U1, M.throughPaper)
+      through.rotation.y = Math.PI
+      through.position.set((W - e.lipW) / 2 - 0.2, 0, -t / 2 - 0.06)
+      through.renderOrder = 1
+      lid.add(through)
+    }
   }
 
   // ── tray: hub, ring, platform extras ──

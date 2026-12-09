@@ -225,10 +225,12 @@ export async function buildBook(
   aniso: number,
 ): Promise<{ rig: Rig; textures: THREE.Texture[] }> {
   const seed = hash(spec.title)
-  const [backC, spineC] = await Promise.all([backCanvasFor(), spineCanvas(spec, seed)])
-  function backCanvasFor() {
-    return backCanvas(dominant(cover.image as CanvasImageSource | undefined, spec.tone), spec.w, spec.h, seed)
-  }
+  // The binding takes the cover's own dominant colour, read from the scan
+  // (sRGB components): spine, board edges, the stained page edges — never a
+  // generic white. Pages inside stay paper.
+  const domS = dominant(cover.image as CanvasImageSource | undefined, spec.tone)
+  const dom = domS.clone().convertSRGBToLinear()
+  const [backC, spineC] = await Promise.all([backCanvas(domS, spec.w, spec.h, seed), spineCanvas({ ...spec, edge: dom }, seed)])
   const textures: THREE.Texture[] = [cover]
   const ct = (c: HTMLCanvasElement, srgb = true) => {
     const t = new THREE.CanvasTexture(c)
@@ -251,10 +253,13 @@ export async function buildBook(
   const paper = new THREE.Color(0.95, 0.93, 0.88)
 
   // ── boards ──
-  const boardEdge = new THREE.MeshStandardMaterial({ color: spec.edge.clone().multiplyScalar(0.85), roughness: 0.8 })
-  const coverMat = new THREE.MeshPhysicalMaterial({ map: cover, roughness: hard ? 0.62 : 0.5, clearcoat: hard ? 0.05 : 0.25, clearcoatRoughness: 0.5 })
+  const boardEdge = new THREE.MeshStandardMaterial({ color: dom.clone().multiplyScalar(0.82), roughness: 0.8 })
+  // printed paper over board: the paper's grain in the light, a soft satin
+  // sheen (laminated on paperbacks, a little rougher on cloth-backed boards)
+  const grain = paperGrain()
+  const coverMat = new THREE.MeshPhysicalMaterial({ map: cover, roughness: hard ? 0.66 : 0.52, clearcoat: hard ? 0.06 : 0.28, clearcoatRoughness: 0.45, bumpMap: grain, bumpScale: 0.35, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new THREE.Color(1, 1, 1) })
   const insideMat = new THREE.MeshStandardMaterial({ map: placeholder(), color: hard ? spec.tone.clone().lerp(paper, 0.55) : paper.clone(), roughness: 0.9 })
-  const backMat = new THREE.MeshPhysicalMaterial({ map: ct(backC), roughness: hard ? 0.62 : 0.5, clearcoat: hard ? 0.05 : 0.25, clearcoatRoughness: 0.5 })
+  const backMat = new THREE.MeshPhysicalMaterial({ map: ct(backC), roughness: hard ? 0.66 : 0.52, clearcoat: hard ? 0.06 : 0.28, clearcoatRoughness: 0.45, bumpMap: grain, bumpScale: 0.35 })
   const backInside = new THREE.MeshStandardMaterial({ color: paper, roughness: 0.9 })
   const spineMat = new THREE.MeshPhysicalMaterial({ map: ct(spineC), roughness: 0.6, clearcoat: hard ? 0 : 0.2 })
 
@@ -275,8 +280,9 @@ export async function buildBook(
   // Stained edges: the outside of the page block is sprayed in the cover's
   // own colour (as fine editions are), so the book reads as one designed
   // object from every side; the pages inside stay paper.
-  const stain = spec.edge.clone().lerp(spec.tone, 0.35).lerp(new THREE.Color(0.94, 0.92, 0.87), 0.18)
-  const stainHex = `#${stain.getHexString(THREE.SRGBColorSpace)}`
+  // (a shade darker than the cover: an edge catches less light than a face)
+  const stain = domS.clone().multiplyScalar(0.9)
+  const stainHex = `#${stain.getHexString(THREE.LinearSRGBColorSpace)}`
   const edgeV = ct(stripes(Math.max(16, Math.round(pd * 8)), 64, true, seed, stainHex))
   const edgeH = ct(stripes(64, Math.max(16, Math.round(pd * 8)), false, seed + 1, stainHex))
   const edgeX = new THREE.MeshStandardMaterial({ map: edgeV, roughness: 0.95 })

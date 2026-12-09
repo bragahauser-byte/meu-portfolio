@@ -163,7 +163,7 @@
   from { transform: translateY(105%); opacity: 0; filter: blur(4px); }
 }
 .about-credit[data-anim='true'] .about-credit-line > span {
-  animation: credit-in 620ms var(--ease-enter) both;
+  animation: credit-in 620ms var(--ease-enter) backwards;
 }
 .about-credit[data-anim='true'] .about-credit-line + .about-credit-line > span {
   animation-delay: 60ms;

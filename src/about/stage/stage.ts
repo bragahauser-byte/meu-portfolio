@@ -242,10 +242,18 @@ const downFrag = /* glsl */ `
   uniform sampler2D tex;
   uniform vec2 texel;
   varying vec2 vUv;
+  // A clear case's sharpest highlight can come out of the scene as a
+  // non-finite pixel (half float); the blur would spread it into a round
+  // hole. Keep each tap finite and a valid premultiplied colour.
+  vec4 tap(vec2 o) {
+    vec4 c = texture2D(tex, vUv + texel * o);
+    if (!(c.r == c.r) || !(c.g == c.g) || !(c.b == c.b) || !(c.a == c.a)) return vec4(0.0);
+    c.a = clamp(c.a, 0.0, 1.0);
+    c.rgb = clamp(c.rgb, vec3(0.0), vec3(c.a * 8.0));
+    return c;
+  }
   void main() {
-    gl_FragColor = 0.25 * (
-      texture2D(tex, vUv + texel * vec2(-1.5, -1.5)) + texture2D(tex, vUv + texel * vec2(1.5, -1.5)) +
-      texture2D(tex, vUv + texel * vec2(-1.5, 1.5)) + texture2D(tex, vUv + texel * vec2(1.5, 1.5)));
+    gl_FragColor = 0.25 * (tap(vec2(-1.5, -1.5)) + tap(vec2(1.5, -1.5)) + tap(vec2(-1.5, 1.5)) + tap(vec2(1.5, 1.5)));
   }
 `
 const quadVert = /* glsl */ `
@@ -254,51 +262,40 @@ const quadVert = /* glsl */ `
 `
 const compositeFrag = /* glsl */ `
   uniform sampler2D tScene;
-  uniform sampler2D tBlur;
-  uniform sampler2D tMask;
-  uniform float ghost;
-  uniform float edgeW;
-  uniform vec2 res;      // canvas size, px
-  uniform vec2 glassW;   // left / right pane widths, px (0 = none)
-  uniform vec2 glassY;   // pane bottom / top, px from the bottom
-  uniform float glassOn;
+  uniform sampler2D tBlur;   // frosted: the scene, heavily blurred
+  uniform sampler2D tSoft;   // the scene, lightly blurred
+  uniform sampler2D tMask;   // how out of focus each object is (r), blurred
   varying vec2 vUv;
   void main() {
     vec4 s = texture2D(tScene, vUv);
-    vec4 b = texture2D(tBlur, vUv);
-    // Every object is drawn as itself, wherever it stands (no ghost or pale
-    // copy mixed in as it moves: that was the white flash between items).
-    // Glass at the edges (the Figma reference, frames 456/457: effect Glass,
-    // frost 40, fill #FFFFFF 10 %, light 0° at 80 %, depth 1): two panes
-    // fixed to the screen, one each side. Whatever passes behind them is
-    // frosted (blurred), under a 10 % white veil, and a hairline of light runs
-    // down the pane's inner edge. The objects themselves are untouched: they
-    // keep moving behind the glass.
-    vec4 c = s;
-    vec2 px = vUv * res;
-    float inY = step(glassY.x, px.y) * step(px.y, glassY.y);
-    float dl = glassW.x - px.x;               // > 0 inside the left pane
-    float dr = px.x - (res.x - glassW.y);     // > 0 inside the right pane
-    float inL = clamp(dl + 0.5, 0.0, 1.0) * step(1.0, glassW.x);
-    float inR = clamp(dr + 0.5, 0.0, 1.0) * step(1.0, glassW.y);
-    float pane = max(inL, inR) * inY * glassOn;
-    float bevel = 0.0;
-    if (pane > 0.0) {
-      c = mix(s, b, pane); // frosted
-      // light 0° / depth 1: a thin bright bevel on the pane's inner edge,
-      // seen only where something stands behind it
-      float edgeD = inL > 0.0 ? dl : dr;
-      bevel = (1.0 - smoothstep(0.0, 2.0, edgeD)) * b.a * pane;
-    }
+    if (!(s.r == s.r) || !(s.g == s.g) || !(s.b == s.b) || !(s.a == s.a)) s = vec4(0.0);
+    vec4 b1 = texture2D(tSoft, vUv);
+    vec4 b2 = texture2D(tBlur, vUv);
+    // clear plastic writes its highlights brighter than its coverage; once
+    // blurred, dividing by that thin coverage turned them into white blots.
+    // Keep each sample a valid premultiplied colour (no brighter than the
+    // light it actually covers with, plus the hdr headroom where it is solid).
+    b1.rgb = min(b1.rgb, vec3(b1.a * 4.0));
+    b2.rgb = min(b2.rgb, vec3(b2.a * 4.0));
+    // Focus belongs to each object, not to a place on the screen: its blur
+    // follows where it stands in the carousel (sharp in front, frosted at the
+    // sides) and changes continuously as it travels — sharp, then softly
+    // out of focus, then frosted — so nothing seems to pass behind a pane.
+    // Every object keeps its own colours throughout; the frosted look is the
+    // Figma "Glass" (frost 40, a 10 % white veil), worn by each object as it
+    // reaches the side.
+    float f = clamp(texture2D(tMask, vUv).r, 0.0, 1.0);
+    vec4 c = mix(s, b1, smoothstep(0.0, 0.5, f));
+    c = mix(c, b2, smoothstep(0.45, 1.0, f));
     if (c.a > 0.0001) c.rgb /= c.a;
     gl_FragColor = c;
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     gl_FragColor.rgb *= gl_FragColor.a;
-    // the glass fill (#FFFFFF at 10 %) and its bevel, in display colour —
-    // after tone mapping, which would turn white into grey
-    gl_FragColor = gl_FragColor * (1.0 - 0.1 * pane) + vec4(0.1 * pane);
-    gl_FragColor.rgb += vec3(0.16) * bevel;
+    // the glass veil (#FFFFFF at 10 %), in display colour (after tone
+    // mapping, which would turn white into grey), only over the object
+    float veil = 0.1 * f * gl_FragColor.a;
+    gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - veil) + veil;
   }
 `
 
@@ -418,6 +415,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const rtScene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: dpr > 2 ? 2 : 4 })
   const rtA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
   const rtB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
+  const rtC = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
   // the focus mask in half float: at 8 bits its soft edges, widened in the
   // composite, broke into visible steps (pale blocks at the neighbours' feet)
   const rtMask = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
@@ -432,7 +430,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     blending: THREE.NoBlending,
   })
   const compositeMat = new THREE.ShaderMaterial({
-    uniforms: { tScene: { value: rtScene.texture }, tBlur: { value: rtB.texture }, tMask: { value: rtM2.texture }, ghost: { value: 0.75 }, edgeW: { value: 0.1 }, res: { value: new THREE.Vector2(1, 1) }, glassW: { value: new THREE.Vector2(0, 0) }, glassY: { value: new THREE.Vector2(0, 0) }, glassOn: { value: 1 } },
+    uniforms: { tScene: { value: rtScene.texture }, tBlur: { value: rtB.texture }, tSoft: { value: rtC.texture }, tMask: { value: rtM2.texture } },
     vertexShader: quadVert,
     fragmentShader: compositeFrag,
     depthTest: false,
@@ -476,7 +474,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     rtScene.setSize(pw, ph)
     const lw = Math.max(1, Math.ceil(pw / 3))
     const lh = Math.max(1, Math.ceil(ph / 3))
-    for (const rt of [rtA, rtB, rtMask, rtM1, rtM2]) rt.setSize(lw, lh)
+    for (const rt of [rtA, rtB, rtC, rtMask, rtM1, rtM2]) rt.setSize(lw, lh)
   }
 
   // screen px → world on the z = 0 plane
@@ -1240,6 +1238,9 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     s.shadow.position.set(s.slot.position.x, s.slot.position.y - (hgt / 2) * s.slot.scale.x - 16, s.slot.position.z - 40)
     const wide = (s.left * 2) * s.slot.scale.x
     s.shadow.scale.set(wide * 0.92 + 30 + bob * 2, 15 + 8 * o + bob * 0.6, 1)
+    // no shadow on the floor: there is no floor. Volume comes from the light
+    // on the objects themselves (and the shade their own parts cast).
+    s.shadow.visible = false
     ;(s.shadow.material as THREE.MeshBasicMaterial).opacity = (0.26 - bob * 0.012 - 0.03 * o) * (1 - 0.45 * Math.min(1, ak)) * (s.slot.visible ? 1 : 0)
   }
 
@@ -1392,7 +1393,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   // (and the one arriving sharpens just after it leaves the edge). Spread over
   // the whole slide, both spent most of it half sharp, half pale: the white
   // veil seen over the covers while moving between games.
-  const weight = (s: Slot) => smooth(0.7, 0.96, Math.min(1, Math.abs(s.k)))
+  const weight = (s: Slot) => smooth(0, 1, Math.min(1, Math.abs(s.k)))
   const blurPass = (src: THREE.Texture, srcW: number, srcH: number, dst: THREE.WebGLRenderTarget, dx: number, dy: number) => {
     quad.material = blurMat
     blurMat.uniforms.tex.value = src
@@ -1405,45 +1406,69 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     renderer.clear()
     renderer.render(scene, camera)
 
-    // the glass panes: where they stand and how much of them shows
-    const u = compositeMat.uniforms
-    const W = size.w
-    const H = size.h
-    const pr = renderer.getPixelRatio()
-    // (a little more than the object: a record shows a sliver of its disc)
-    const left = base0.x - objPx.cw * 0.54
-    const right = W - (base0.x + objPx.cw * 0.54)
-    // the Figma frame is 336 px of a 1919 px page; never over the object in front
-    // (and wide enough to hold the neighbour that peeks in, all of it)
-    const peekPx = caseWpx * 0.36
-    const want = layout.center ? W : Math.max(W * (336 / 1919), peekPx * 1.2 + 28)
-    // phones: the panes reach right up to the object in front (its
-    // neighbours touch it); wider screens keep a little air
-    const gap = layout.center ? 1 : 14
-    const wl = Math.min(want, left - gap)
-    const wr = Math.min(want, right - gap)
-    u.res.value.set(W * pr, H * pr)
-    u.glassW.value.set(wl > 16 ? wl * pr : 0, wr > 16 ? wr * pr : 0)
-    // from a little above the object to well below it (its shadow, its title)
-    const top = Math.max(0, base0.y - objPx.h * 0.85)
-    const bottom = Math.min(H, base0.y + objPx.h * 1.4)
-    u.glassY.value.set((H - bottom) * pr, (H - top) * pr)
-    u.glassOn.value = (1 - smooth(0, 0.6, frontOpen)) * (zoomTo > 1.05 ? 0 : 1)
-    if (u.glassOn.value > 0.001 && (wl > 16 || wr > 16)) {
-      // frost 40: a wide, soft blur (at a third of the size, four rounds)
-      const lw = rtA.width
-      const lh = rtA.height
+    // focus mask: every visible object drawn flat in how out of focus it is
+    // (the one in front in 0, so it hides what stands behind it)
+    renderer.setRenderTarget(rtMask)
+    renderer.clear()
+    const any = slots.some((s) => s.slot.visible && weight(s) > 0.002)
+    if (any) {
+      scene.overrideMaterial = maskMat
+      const vis = slots.map((s) => s.slot.visible)
+      // the mask draws every mesh it is given, so hide the ones the scene
+      // never shows (invisible hit areas, faded-out shades): drawn flat they
+      // became pale holes in a neighbour
+      const unseen: THREE.Object3D[] = []
+      for (const s of slots)
+        s.slot.traverse((o) => {
+          const m = (o as THREE.Mesh).material as THREE.Material | undefined
+          if (!o.visible || !m || Array.isArray(m)) return
+          if (m.visible === false || m.colorWrite === false || (m.transparent && m.opacity < 0.02) || m.type === "ShaderMaterial") {
+            o.visible = false
+            unseen.push(o)
+          }
+        })
+      for (const s of slots) s.shadow.visible = false
+      renderer.autoClear = false
+      scene.matrixWorldAutoUpdate = false
+      slots.forEach((s, i) => {
+        if (!vis[i]) return
+        const w = weight(s)
+        for (const o of slots) o.slot.visible = o === s
+        // drawn a little larger, so thin edges seen side-on are inside the blur
+        const grow = w > 0.002 ? 1.04 : 1
+        s.slot.scale.multiplyScalar(grow)
+        s.slot.updateMatrixWorld(true)
+        maskMat.color.setRGB(w, 0, 0)
+        renderer.render(scene, camera)
+        s.slot.scale.multiplyScalar(1 / grow)
+        s.slot.updateMatrixWorld(true)
+      })
+      renderer.autoClear = true
+      scene.matrixWorldAutoUpdate = true
+      slots.forEach((s, i) => (s.slot.visible = vis[i]))
+      for (const o of unseen) o.visible = true
+      scene.overrideMaterial = null
+    }
+    const lw = rtA.width
+    const lh = rtA.height
+    blurPass(rtMask.texture, lw, lh, rtM1, 1.6, 0)
+    blurPass(rtM1.texture, lw, lh, rtM2, 0, 1.6)
+    if (any) {
+      // down to a third (filtered both ways), a light blur kept aside, then
+      // on to the frosted one
       quad.material = downMat
       downMat.uniforms.tex.value = rtScene.texture
       downMat.uniforms.texel.value.set(1 / rtScene.width, 1 / rtScene.height)
       renderer.setRenderTarget(rtB)
       quad.render(renderer)
-      blurPass(rtB.texture, lw, lh, rtA, 1.5, 0)
-      blurPass(rtA.texture, lw, lh, rtB, 0, 1.5)
-      blurPass(rtB.texture, lw, lh, rtA, 1.5, 0)
-      blurPass(rtA.texture, lw, lh, rtB, 0, 1.5)
-      blurPass(rtB.texture, lw, lh, rtA, 1.5, 0)
-      blurPass(rtA.texture, lw, lh, rtB, 0, 1.5)
+      blurPass(rtB.texture, lw, lh, rtA, 1.2, 0)
+      blurPass(rtA.texture, lw, lh, rtC, 0, 1.2)
+      blurPass(rtC.texture, lw, lh, rtA, 1.6, 0)
+      blurPass(rtA.texture, lw, lh, rtB, 0, 1.6)
+      blurPass(rtB.texture, lw, lh, rtA, 1.6, 0)
+      blurPass(rtA.texture, lw, lh, rtB, 0, 1.6)
+      blurPass(rtB.texture, lw, lh, rtA, 1.6, 0)
+      blurPass(rtA.texture, lw, lh, rtB, 0, 1.6)
     }
     renderer.setRenderTarget(null)
     quad.material = compositeMat
@@ -1502,7 +1527,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       )
       profile.dispose?.()
       blob.dispose()
-      for (const rt of [rtScene, rtA, rtB, rtMask, rtM1, rtM2]) rt.dispose()
+      for (const rt of [rtScene, rtA, rtB, rtC, rtMask, rtM1, rtM2]) rt.dispose()
       blurMat.dispose()
       downMat.dispose()
       compositeMat.dispose()

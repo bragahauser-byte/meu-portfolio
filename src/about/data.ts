@@ -57,9 +57,9 @@ const rgb = (c: number[]) => `rgb(${c[0]} ${c[1]} ${c[2]})`
 
 // coloured pressings (the rest are black vinyl)
 const pressing: Record<string, VinylColor> = {
-  aaa: { color: [222, 222, 218], opacity: 0.8, marble: true }, // clear with black smoke
+  aaa: { color: [222, 222, 218], opacity: 1, marble: true }, // white with black smoke, solid PVC
   nurture: { color: [238, 214, 194], opacity: 1 }, // opaque peach / cream (as on belinatti.com)
-  "minecraft-volume-alpha": { color: [52, 196, 78], opacity: 0.86, glow: true }, // translucent green, its edge lit by the light it carries
+  "minecraft-volume-alpha": { color: [52, 196, 78], opacity: 1, glow: true }, // solid green PVC, its rim catching the light
   "the-new-abnormal": { color: [196, 58, 70], opacity: 1 }, // opaque coral red, a deeper crimson at the rim
 }
 

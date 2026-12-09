@@ -95,13 +95,19 @@ export function buildRecord(
   const fm = maps.front
   const bm = maps.back
   const face = (m: typeof fm) =>
-    new THREE.MeshStandardMaterial({
+    // printed board: matte with a soft satin sheen — a broad, faint highlight
+    // that slides across the print as the sleeve turns, never a glare
+    new THREE.MeshPhysicalMaterial({
       map: T_(m.map, true),
       roughnessMap: T_(m.rough),
-      roughness: 1,
+      roughness: 0.74,
       bumpMap: T_(m.bump),
       bumpScale: 1.1,
       metalness: 0,
+      specularIntensity: 0.7,
+      sheen: 0.3,
+      sheenRoughness: 0.7,
+      sheenColor: new THREE.Color(1, 1, 1),
     })
   const edgeCol = opts.edge.clone().lerp(new THREE.Color(0.86, 0.82, 0.74), 0.25 + 0.35 * age)
   const edgeMat = new THREE.MeshStandardMaterial({ map: T_(edgeTexture(edgeCol, false), true), roughness: 0.9 })
