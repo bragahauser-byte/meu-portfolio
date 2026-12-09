@@ -117,6 +117,7 @@ export function buildRecord(
   root.add(discGroup)
   const vm = maps.vinyl
   const coloured = !!disc.color
+  const clear = coloured && (disc.opacity ?? 1) < 0.999 // see-through pressing
   const vinylMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     map: T_(vm.map, true),
@@ -128,9 +129,9 @@ export function buildRecord(
     clearcoat: coloured ? 0.4 : 0.15,
     clearcoatRoughness: 0.2,
     specularIntensity: 0.9,
-    transparent: coloured,
+    transparent: clear,
     opacity: disc.opacity ?? 1,
-    depthWrite: !coloured,
+    depthWrite: !clear,
     side: THREE.FrontSide,
   })
   // The sheen a lamp draws on a record: two opposite fans of light across the
@@ -138,12 +139,14 @@ export function buildRecord(
   // under them (uRot cancels the spin), finely broken by the turns of the
   // groove. Three's anisotropic BRDF alone barely shows it with the camera
   // straight on, which left the disc reading as flat black.
-  const sheen = { uRot: { value: 0 }, uLight: { value: Math.atan2(260, -180) } }
+  const glowCol = disc.glow ? new THREE.Color().setRGB(disc.color![0] / 255, disc.color![1] / 255, disc.color![2] / 255, THREE.SRGBColorSpace) : new THREE.Color(0, 0, 0)
+  const sheen = { uRot: { value: 0 }, uLight: { value: Math.atan2(260, -180) }, uGlow: { value: glowCol } }
   vinylMat.onBeforeCompile = (sh) => {
     sh.uniforms.uRot = sheen.uRot
     sh.uniforms.uLight = sheen.uLight
+    sh.uniforms.uGlow = sheen.uGlow
     sh.fragmentShader = sh.fragmentShader
-      .replace("void main() {", "uniform float uRot;\nuniform float uLight;\nvoid main() {")
+      .replace("void main() {", "uniform float uRot;\nuniform float uLight;\nuniform vec3 uGlow;\nvoid main() {")
       .replace(
         "#include <opaque_fragment>",
         `{
@@ -162,6 +165,8 @@ export function buildRecord(
           float lit = (fan * 0.55 + wide * 0.08) * grooves * ring * inDisc;
           outgoingLight += vec3(0.92, 0.95, 1.0) * lit * 0.32;
           // the lead-in at the rim: a thin bright bevel
+          // translucent pressings carry light to the edge: a lit rim
+          outgoingLight += uGlow * 0.9 * smoothstep(0.955, 0.985, dr) * (1.0 - smoothstep(0.993, 1.0, dr));
           outgoingLight += vec3(0.5) * smoothstep(0.965, 0.985, dr) * (1.0 - smoothstep(0.99, 1.0, dr)) * (0.25 + 0.75 * wide) * 0.35;
         }
         #include <opaque_fragment>`,
@@ -176,10 +181,13 @@ export function buildRecord(
   bottom.position.z = -T / 2
   // the label area under the paper is vinyl too (seen through clear pressings)
   const rimMat = new THREE.MeshPhysicalMaterial({
-    color: coloured ? new THREE.Color().setRGB(disc.color![0] / 255, disc.color![1] / 255, disc.color![2] / 255, THREE.SRGBColorSpace) : 0x161617,
+    // the rim: a deeper shade of the pressing (crimson on the red one); a
+    // translucent disc carries light to its edge, which glows
+    color: coloured ? new THREE.Color().setRGB(disc.color![0] / 255, disc.color![1] / 255, disc.color![2] / 255, THREE.SRGBColorSpace).multiplyScalar(clear ? 1 : 0.62) : 0x0c0c0c,
+    emissive: disc.glow ? new THREE.Color().setRGB(disc.color![0] / 255, disc.color![1] / 255, disc.color![2] / 255, THREE.SRGBColorSpace).multiplyScalar(0.55) : 0x000000,
     roughness: 0.22,
     clearcoat: 0.5,
-    transparent: coloured,
+    transparent: clear,
     opacity: disc.opacity ?? 1,
   })
   const rim = new THREE.Mesh(new THREE.CylinderGeometry(DISC_R, DISC_R, T, 256, 1, true), rimMat)
@@ -198,7 +206,7 @@ export function buildRecord(
   const hole = new THREE.Mesh(new THREE.CylinderGeometry(HOLE, HOLE, T, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 0.6, side: THREE.DoubleSide }))
   hole.rotation.x = Math.PI / 2
   body.add(lt, lb, hole)
-  if (coloured) {
+  if (clear) {
     // translucent records draw after the sleeve, back face first
     top.renderOrder = 3
     bottom.renderOrder = 2

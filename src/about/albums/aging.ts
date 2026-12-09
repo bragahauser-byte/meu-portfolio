@@ -501,14 +501,17 @@ export function vinylMaps(seed: number, age: number, style: { color?: [number, n
   for (let t = 1; t < tracks; t++) gaps.push(inner + ((outer - inner) * t) / tracks + (r() - 0.5) * 8)
   // per-radius jitter (each turn of the groove is a little different)
   const jit = new Float32Array(2048).map(() => r())
-  const base = style.color ?? [12, 12, 13]
+  // black vinyl is a deep charcoal, not a hole: under light it reads grey
+  // with a brown cast (as the photographed records on belinatti.com do)
+  const base = style.color ?? [30, 29, 28]
   for (let j = 0; j < V; j++) {
     for (let i = 0; i < V; i++) {
       const k = (j * V + i) * 4
       const x = ((i + 0.5) / V - 0.5) * 2 * DISC_R
       const y = (0.5 - (j + 0.5) / V) * 2 * DISC_R
       const rr = Math.hypot(x, y)
-      const groove = rr < outer && rr > inner && !gaps.some((g) => Math.abs(rr - g) < 0.9)
+      const gap = gaps.some((g) => Math.abs(rr - g) < 0.5)
+      const groove = rr < outer && rr > inner && !gap
       const jj = jit[Math.min(2047, Math.floor(rr * 6))]
       let R = base[0]
       let G = base[1]
@@ -529,16 +532,19 @@ export function vinylMaps(seed: number, age: number, style: { color?: [number, n
         B *= 1 - smoke * 0.95
         col.data[k + 3] = Math.round(255 * Math.min(1, 0.5 + smoke * 0.6))
       } else col.data[k + 3] = 255
-      if (style.color) {
-        const shade = 1 - 0.06 * (jj - 0.5)
-        R *= shade
-        G *= shade
-        B *= shade
-      }
+      // the turns of the groove: each a hair lighter or darker than the next
+      // (fine, irregular), the bands between tracks a little darker and
+      // smoother, the lead-in at the rim darker still — no drawn rings
+      let shade = 1 - (style.color ? 0.07 : 0.16) * (jj - 0.5)
+      if (gap && rr > inner && rr < outer) shade *= style.color ? 0.86 : 0.7
+      if (rr >= outer) shade *= style.color ? 0.8 : 0.62
+      R *= shade
+      G *= shade
+      B *= shade
       col.data[k] = R
       col.data[k + 1] = G
       col.data[k + 2] = B
-      const ro = groove ? 0.32 + 0.1 * jj + 0.12 * a : 0.12 + 0.05 * a
+      const ro = groove ? 0.32 + 0.1 * jj + 0.12 * a : 0.22 + 0.05 * a
       rou.data[k + 1] = Math.round(ro * 255)
       rou.data[k + 3] = 255
       const t = rr > 0.001 ? 1 / rr : 0

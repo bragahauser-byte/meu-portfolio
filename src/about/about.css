@@ -664,7 +664,9 @@
   top: calc(env(viewport-segment-top 0 1, 50vh) + 16px);
   background: transparent;
 }
-.games-stage:focus-visible { outline: 2px solid var(--c-accent, #db2223); outline-offset: -6px; }
+/* the stage takes arrow keys; its focus is shown by the carousel answering
+   them (and the title changing), not by a red frame around the canvas */
+.games-stage:focus, .games-stage:focus-visible { outline: none; }
 
 /* Celular deitado / Duo fechado deitado (baixo e largo), nas cenas de
    Favorites: o cabeçalho vira uma coluna à esquerda, os créditos descem para

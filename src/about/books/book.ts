@@ -272,8 +272,13 @@ export async function buildBook(
   root.add(pivot, backBoard, spine)
 
   // ── page block ──
-  const edgeV = ct(stripes(Math.max(16, Math.round(pd * 8)), 64, true, seed, "#efe9dc"))
-  const edgeH = ct(stripes(64, Math.max(16, Math.round(pd * 8)), false, seed + 1, "#efe9dc"))
+  // Stained edges: the outside of the page block is sprayed in the cover's
+  // own colour (as fine editions are), so the book reads as one designed
+  // object from every side; the pages inside stay paper.
+  const stain = spec.edge.clone().lerp(spec.tone, 0.35).lerp(new THREE.Color(0.94, 0.92, 0.87), 0.18)
+  const stainHex = `#${stain.getHexString(THREE.SRGBColorSpace)}`
+  const edgeV = ct(stripes(Math.max(16, Math.round(pd * 8)), 64, true, seed, stainHex))
+  const edgeH = ct(stripes(64, Math.max(16, Math.round(pd * 8)), false, seed + 1, stainHex))
   const edgeX = new THREE.MeshStandardMaterial({ map: edgeV, roughness: 0.95 })
   const edgeY = new THREE.MeshStandardMaterial({ map: edgeH, roughness: 0.95 })
   // shadow the moving leaf casts on the pages under it, per side:

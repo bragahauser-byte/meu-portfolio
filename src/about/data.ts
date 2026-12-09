@@ -29,7 +29,7 @@ export type VinylMedia = {
   disc: VinylColor
 }
 // black vinyl unless a colour is given; opacity < 1 = translucent pressing
-export type VinylColor = { color?: [number, number, number]; opacity?: number; marble?: boolean }
+export type VinylColor = { color?: [number, number, number]; opacity?: number; marble?: boolean; glow?: boolean }
 
 // A book at its real size (mm). `pages`: the ten pages a visitor can turn,
 // plus the one left under them (p01…p11); `inside`: the inside of the
@@ -58,9 +58,9 @@ const rgb = (c: number[]) => `rgb(${c[0]} ${c[1]} ${c[2]})`
 // coloured pressings (the rest are black vinyl)
 const pressing: Record<string, VinylColor> = {
   aaa: { color: [222, 222, 218], opacity: 0.8, marble: true }, // clear with black smoke
-  nurture: { color: [226, 234, 232], opacity: 0.5 }, // crystal clear (a little body, or it vanishes on the white page)
-  "minecraft-volume-alpha": { color: [26, 150, 48], opacity: 0.93 }, // translucent green: dense, light only shows through at the edge
-  "the-new-abnormal": { color: [178, 14, 28], opacity: 0.95 }, // deep translucent red (over white it read pink at 0.86)
+  nurture: { color: [238, 214, 194], opacity: 1 }, // opaque peach / cream (as on belinatti.com)
+  "minecraft-volume-alpha": { color: [52, 196, 78], opacity: 0.86, glow: true }, // translucent green, its edge lit by the light it carries
+  "the-new-abnormal": { color: [196, 58, 70], opacity: 1 }, // opaque coral red, a deeper crimson at the rim
 }
 
 function album(
