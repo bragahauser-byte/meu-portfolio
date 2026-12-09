@@ -122,7 +122,7 @@ export default function Carousel3D({
         s.pos = s.from + (s.to - s.from) * inOut(s.t)
       }
       const g = geo.current
-      const peek = g.w * 0.36
+      const peek = g.w * 0.18 // a sliver, like the WebGL stage (about a seventh of each neighbour shows)
       const front = g.anchor + g.w / 2 - g.vw / 2
       const right = g.vw / 2 - peek + g.w / 2
       const left = g.anchor > g.w * 0.55 ? -g.vw / 2 + peek - g.w / 2 : -g.vw / 2 - g.w * 0.9

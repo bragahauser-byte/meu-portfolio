@@ -5,6 +5,7 @@ import { aboutParagraphs, categoryLabel, favorites } from "./data"
 import type { Category } from "./data"
 import { useTrack } from "./useTrack"
 import { setSfxMuted, swoosh, unlockSfx } from "./games/sfx"
+import seo from "../seo.json"
 import "./about.css"
 
 // The WebGL stage (and three.js with it) only loads on a Favorites page.
@@ -198,7 +199,10 @@ export default function AboutPage({
 
       <div className="about-view" data-leaving={leaving}>
         {shown === "about" ? (
-          <AboutBody />
+          <>
+            <AboutBody />
+            <Elsewhere />
+          </>
         ) : (
           <FavoritesScene key={shown} kind={shown} anchor={anchor} reducedMotion={reducedMotion} />
         )}
@@ -279,6 +283,27 @@ function AboutBody() {
         </p>
       ))}
     </div>
+  )
+}
+
+// ── Elsewhere ───────────────────────────────────────────────────────────────
+// The other places the work lives, as plain links (one list, from seo.json,
+// the same one the structured data's sameAs is built from). Set like a
+// header column, on the Experience column, after the text.
+function Elsewhere() {
+  return (
+    <nav className="about-elsewhere about-type" aria-label="Elsewhere">
+      <p className="about-title">Elsewhere</p>
+      <ul>
+        {seo.person.profiles.map((p) => (
+          <li key={p.url}>
+            <a className="about-link" href={p.url} target="_blank" rel="me noreferrer">
+              {p.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }
 

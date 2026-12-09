@@ -1,65 +1,163 @@
 {
   "siteUrl": "https://bragahouser.com.br",
+  "person": {
+    "name": "Gabriel Braga",
+    "alternateName": [
+      "Gabriel Braga da Silva",
+      "Braga Hauser",
+      "Braga Houser",
+      "bragahauser",
+      "bragahouser"
+    ],
+    "givenName": "Gabriel",
+    "jobTitle": "Designer",
+    "description": "Gabriel Braga is a designer based in São Paulo, Brazil, currently at Work & Co. His practice spans product design, UX/UI, interface and visual design. He previously worked at Cherey and studied Digital Design at Universidade Anhembi Morumbi. His family roots are in Tocos do Moji, Minas Gerais.",
+    "worksFor": {
+      "name": "Work & Co",
+      "url": "https://www.work.co/",
+      "role": "Designer",
+      "startDate": "2026"
+    },
+    "previously": [
+      {
+        "name": "Cherey",
+        "url": "https://www.instagram.com/cherey.br/",
+        "role": "Internship",
+        "startDate": "2024",
+        "endDate": "2026"
+      }
+    ],
+    "education": {
+      "name": "Universidade Anhembi Morumbi",
+      "alternateName": "Anhembi Morumbi",
+      "url": "https://landing.anhembi.br/curso/design-digital-bacharelado",
+      "program": "Digital Design",
+      "startDate": "2023",
+      "endDate": "2026"
+    },
+    "location": {
+      "locality": "São Paulo",
+      "region": "São Paulo",
+      "country": "BR"
+    },
+    "roots": {
+      "locality": "Tocos do Moji",
+      "region": "Minas Gerais",
+      "country": "BR"
+    },
+    "knowsAbout": [
+      "Product Design",
+      "UX Design",
+      "UI Design",
+      "Interface Design",
+      "Interaction Design",
+      "Visual Design",
+      "Digital Design",
+      "Brand Design",
+      "Graphic Design",
+      "Prototyping"
+    ],
+    "profiles": [
+      {
+        "label": "LinkedIn",
+        "url": "https://www.linkedin.com/in/gabriel-bragaa/"
+      },
+      {
+        "label": "Instagram",
+        "url": "https://www.instagram.com/gabraga.jpg/"
+      },
+      {
+        "label": "Behance",
+        "url": "https://www.behance.net/gabrielbraga51"
+      },
+      {
+        "label": "Dribbble",
+        "url": "https://dribbble.com/bragahauser"
+      },
+      {
+        "label": "Medium",
+        "url": "https://medium.com/@bragahauser"
+      },
+      {
+        "label": "GitHub",
+        "url": "https://github.com/bragahauser-byte"
+      },
+      {
+        "label": "Savee",
+        "url": "https://savee.com/bragahauser/"
+      }
+    ]
+  },
   "home": {
-    "title": "Gabriel Braga — Product & UX/UI Designer at Work & Co",
-    "description": "Gabriel Braga (Hauser / Houser), Product, UX/UI & Interaction Designer at Work & Co in São Paulo. Case studies: Decolar, Aviva, São Paulo Metro, PlayStation Connect, Soundroom."
+    "title": "Gabriel Braga — Designer in São Paulo, Brazil | Product, UX/UI & Visual Design",
+    "description": "Gabriel Braga is a designer based in São Paulo, Brazil, currently at Work & Co. Selected work across product design, UX/UI, interface and visual design: Decolar, Aviva, São Paulo Metro, PlayStation Connect and Soundroom.",
+    "lastmod": "2026-12-09"
   },
   "routes": {
     "decolar": {
       "path": "/decolar/",
       "name": "Decolar",
       "title": "Decolar — UX/UI Case Study | Gabriel Braga",
-      "description": "Decolar design study by Gabriel Braga, Product & UX/UI Designer: a quiz-based flow that helps groups of friends align on a trip, with destination matches and a shared piggy bank."
+      "description": "Decolar design study by designer Gabriel Braga: a quiz-based flow that helps groups of friends align on a trip, with destination matches and a shared piggy bank.",
+      "lastmod": "2026-11-18"
     },
     "aviva": {
       "path": "/aviva/",
       "name": "Aviva",
       "title": "Aviva — E-commerce Design | Gabriel Braga",
-      "description": "Aviva e-commerce by Gabriel Braga: the online store for Remanesce, the first collection of an independent Brazilian denim label, created for the Fashion Design thesis at Universidade Anhembi Morumbi."
+      "description": "Aviva e-commerce by Gabriel Braga: the online store for Remanesce, the first collection of an independent Brazilian denim label, created for the Fashion Design thesis at Universidade Anhembi Morumbi.",
+      "lastmod": "2026-11-17"
     },
     "metro": {
       "path": "/sao-paulo-metro/",
       "name": "São Paulo Metro",
       "title": "São Paulo Metro — Design Study | Gabriel Braga",
-      "description": "São Paulo Metro design study by Gabriel Braga: a mobility app concept that brings QR Code ticketing, top-ups, route planning on the metro map and live line status into one clean experience."
+      "description": "São Paulo Metro design study by Gabriel Braga: a mobility app concept that brings QR Code ticketing, top-ups, route planning on the metro map and live line status into one clean experience.",
+      "lastmod": "2026-11-18"
     },
     "playstation": {
       "path": "/playstation-connect/",
       "name": "PlayStation Connect",
       "title": "PlayStation Connect — UX/UI Case Study | Gabriel Braga",
-      "description": "PlayStation Connect design study by Gabriel Braga, Product & UX/UI Designer: a native PC launcher concept bringing PlayStation games, account continuity and subscription to PC gamers."
+      "description": "PlayStation Connect design study by designer Gabriel Braga: a native PC launcher concept bringing PlayStation games, account continuity and subscription to PC gamers.",
+      "lastmod": "2026-11-18"
     },
     "soundroom": {
       "path": "/sound-room/",
       "name": "Soundroom",
       "title": "Soundroom — UX/UI Case Study | Gabriel Braga",
-      "description": "Soundroom, a university UX/UI project by Gabriel Braga: a social platform to log listening sessions, write entries, create playlists and discover independent artists."
+      "description": "Soundroom, a university UX/UI project by Gabriel Braga: a social platform to log listening sessions, write entries, create playlists and discover independent artists.",
+      "lastmod": "2026-11-18"
     }
   },
   "pages": {
     "about": {
       "path": "/about/",
       "name": "About",
-      "title": "About — Gabriel Braga, Designer",
-      "description": "About Gabriel Braga, designer at Work & Co in São Paulo: background, experience (Work & Co, Cherey), Digital Design at Anhembi Morumbi, and a design philosophy built on intention, proportion and reduction."
+      "title": "About Gabriel Braga — Designer at Work & Co, São Paulo",
+      "description": "Gabriel Braga is a designer in São Paulo, Brazil, at Work & Co, with roots in Tocos do Moji, Minas Gerais. Experience at Work & Co and Cherey, Digital Design at Anhembi Morumbi, and profiles on LinkedIn, Behance, Dribbble, Medium, GitHub, Instagram and Savee.",
+      "lastmod": "2026-12-09"
     },
     "albums": {
       "path": "/about/albums/",
       "name": "Favorite albums",
       "title": "Favorite Albums — Gabriel Braga",
-      "description": "Albums Gabriel Braga keeps coming back to, from Pink Floyd and The Beatles to Radiohead, Tame Impala and Porter Robinson — 3D records you can turn over, pull out of their worn sleeves and play."
+      "description": "Albums Gabriel Braga keeps coming back to, from Pink Floyd and The Beatles to Radiohead, Tame Impala and Porter Robinson — 3D records you can turn over, pull out of their worn sleeves and play.",
+      "lastmod": "2026-12-09"
     },
     "books": {
       "path": "/about/books/",
       "name": "Favorite books",
       "title": "Favorite Books — Gabriel Braga",
-      "description": "Books that shaped how Gabriel Braga thinks about design, by Don Norman, Paul Rand, Massimo Vignelli, Ellen Lupton and more — 3D books at their real sizes that open and let you turn the first pages."
+      "description": "Books that shaped how Gabriel Braga thinks about design, by Don Norman, Paul Rand, Massimo Vignelli, Ellen Lupton and more — 3D books at their real sizes that open and let you turn the first pages.",
+      "lastmod": "2026-12-09"
     },
     "games": {
       "path": "/about/games/",
       "name": "Favorite games",
-      "title": "Games — Gabriel Braga",
-      "description": "Games from Gabriel Braga's shelf, from Red Dead Redemption 2 and Shadow of the Colossus to Death Stranding and The Last of Us — physical PS2, PS4, PS5 and Xbox 360 cases you can open, turn in 3D and take the disc out of."
+      "title": "Favorite Games — Gabriel Braga",
+      "description": "Games from Gabriel Braga's shelf, from Red Dead Redemption 2 and Shadow of the Colossus to Death Stranding and The Last of Us — physical PS2, PS4, PS5 and Xbox 360 cases you can open, turn in 3D and take the disc out of.",
+      "lastmod": "2026-12-09"
     }
   }
 }

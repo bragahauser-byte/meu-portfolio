@@ -48,8 +48,11 @@ function measure(container: HTMLElement, anchor: number): StageLayout {
   const credit = document.querySelector(".about-credit")?.getBoundingClientRect()
   const creditsAside = headerLeftOnly && !!credit && credit.width > 0 && credit.right < r.left + anchor
   const bottom = creditsAside ? r.height - 16 : r.height - pad - 48 - 24
-  // phones held upright: the object in the middle, the others stacked at both edges
-  const center = r.width < 640 && r.height > r.width && !headerLeftOnly
+  // phones and tablets held upright: the object in the middle, a sliver of
+  // the others at both edges (below 900 px the header has no Experience
+  // column to stand on, so the front object would start at the margin and
+  // its left neighbour would have no room to show)
+  const center = r.width < 900 && r.height > r.width && !headerLeftOnly
   return { anchor, top: Math.max(top, headerLeftOnly ? 24 : 96), bottom: Math.max(bottom, top + 200), center }
 }
 

@@ -57,7 +57,7 @@
   /* underline drawn as a background so it follows the text across line breaks */
   background-image: linear-gradient(currentColor, currentColor);
   background-repeat: no-repeat;
-  background-position: 0 calc(100% - 3px);
+  background-position: 0 calc(100% - 2px);
   background-size: 0% 1.5px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
@@ -68,6 +68,13 @@
 }
 .about-link:focus-visible { color: var(--link-hover); outline: none; background-size: 100% 1.5px; }
 
+/* One underline for every link: 1.5 px, 2.5 px under the baseline (0.15 em
+   in the 40 px text), never touching the letters. A <button> (Albums, Books,
+   Games) is as tall as its line, but an inline <a> only as tall as its
+   letters, so the same rule drew Work & Co's line 2 px higher, right on the
+   baseline. The padding gives the inline links the buttons' box; vertical
+   padding on an inline element does not move the line. */
+a.about-link { padding-bottom: 2px; }
 /* Favorites: the open category reads in black, underlined */
 .about-fav[aria-current='page'] { color: var(--c-label); }
 .about-fav[aria-current='page'] { background-size: 100% 1.5px; }
@@ -123,9 +130,21 @@
   color: var(--ink-body);
 }
 .about-body p { margin: 0 0 56px; }
+/* the body's bottom padding moves under Elsewhere */
+.about-view > .about-body { padding-bottom: 0; }
+
+/* Elsewhere: a header-style column after the text, on the Experience column */
+.about-elsewhere {
+  margin: 0 0 0 var(--c2);
+  width: calc(var(--c4r) - var(--c2));
+  padding: 96px 0 120px;
+  animation: about-fade 600ms var(--ease-standard) 900ms both;
+}
+.about-elsewhere .about-title { margin: 0; color: var(--c-label); }
+.about-elsewhere ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0; padding: 0; list-style: none; color: var(--c-secondary); }
 .about-body p:last-child { margin-bottom: 0; }
 .about-word { display: inline-block; }
-.about-link-body { background-position: 0 calc(100% - 5px); }
+a.about-link-body { padding-bottom: 0; background-position: 0 calc(100% - 3px); }
 @media (hover: hover) { .about-link-body:hover { background-size: 100% 2px; } }
 
 /* Credits / sound — bottom row --------------------------------------------- */
@@ -710,3 +729,22 @@
 /* reading zoom (pinch on an open book): the credits step aside */
 .about-bottom { transition: opacity 260ms var(--ease-standard); }
 .about:has(.games-stage[data-zoom="true"]) .about-bottom { opacity: 0; pointer-events: none; }
+
+/* Elsewhere on the other layouts: the same margins as the text above it */
+@media (max-width: 899px) {
+  .about-elsewhere {
+    margin-left: max(var(--pad), env(safe-area-inset-left));
+    margin-right: max(var(--pad), env(safe-area-inset-right));
+    width: auto;
+    padding: 56px 0 calc(80px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 640px) {
+  .about-elsewhere { font-size: 14px; line-height: 20px; padding-top: 40px; }
+  .about-elsewhere ul { gap: 0 16px; }
+}
+@media (horizontal-viewport-segments: 2) {
+  .about-elsewhere { margin-left: calc(var(--seg2-left) + 24px); margin-right: 24px; width: auto; }
+}
+:root[data-fold='1'] .about-elsewhere { margin-left: calc(var(--seg2-left) + 24px); margin-right: 24px; width: auto; }
+@media (prefers-reduced-motion: reduce) { .about-elsewhere { animation-duration: 150ms; animation-delay: 0ms; } }

@@ -787,7 +787,7 @@ function HomePage({
                     style={
                       {
                         cursor: hasHover ? "none" : "auto",
-                        "--u-bottom": "0.06em",
+                        "--u-bottom": "0.125em", // underline 2.5 px under the baseline, as everywhere
                       } as CSSProperties
                     }
                   >
@@ -836,7 +836,7 @@ function HomePage({
                     // srcset before src, or some browsers start fetching the original
                     {...responsive(item.img)}
                     src={item.img}
-                    alt=""
+                    alt={`${projects[item.project].title} — ${projects[item.project].subtitle} by Gabriel Braga`}
                     loading={i === 0 ? "eager" : "lazy"}
                     decoding="async"
                     fetchPriority={i === idx || i === 0 ? "high" : "low"}
@@ -893,7 +893,7 @@ function HomePage({
           <button
             key={i}
             type="button"
-            aria-label={`Abrir ${projects[item.project].title}`}
+            aria-label={`Open ${projects[item.project].title}`}
             data-pointer="invert"
             className="relative block aspect-[4/3] w-full overflow-hidden rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-hover)]"
             style={{
@@ -906,7 +906,7 @@ function HomePage({
               // srcset before src, or some browsers start fetching the original
               {...responsive(item.img)}
               src={item.img}
-              alt=""
+              alt={`${projects[item.project].title} — ${projects[item.project].subtitle} by Gabriel Braga`}
               loading={i < 2 ? "eager" : "lazy"}
               decoding="async"
               className={`absolute inset-0 h-full w-full pointer-events-none select-none ${
@@ -925,7 +925,7 @@ function HomePage({
       </div>
 
       <nav
-        aria-label="Links externos"
+        aria-label="Profiles"
         className="footer home-chrome type-footer safe-mx mx-4 mt-12 border-t border-separator pt-[13px] pb-[calc(32px+env(safe-area-inset-bottom))] text-label [--u-bottom:12px] lg:absolute lg:bottom-[32px] lg:left-[32px] lg:m-0 lg:border-0 lg:p-0 lg:[--u-bottom:2px]"
       >
         {/* Mobile: 4 links in one row; 24px line + 10px padding top/bottom = 44px touch target (the underline offset above compensates). */}
@@ -958,20 +958,7 @@ function HomePage({
         </div>
       </nav>
 
-      <p className="sr-only">
-        Gabriel Braga (also written Gabriel Braga Hauser or Gabriel Braga
-        Houser) is a Product Designer, UX Designer, UI Designer, UX/UI Designer,
-        UX Researcher, Interaction Designer, Visual Designer, Digital Designer
-        and Graphic Designer based in São Paulo, Brazil, currently at Work & Co.
-        Background: Work & Co, Cherey, Beauty Express, Alinea Hair and Digital
-        Design at Universidade Anhembi Morumbi.
-      </p>
-      <p className="sr-only" lang="pt-BR">
-        Gabriel Braga (Gabriel Braga Hauser / Houser) é Designer de Produto,
-        Designer UX, Designer UI, Designer UX/UI, UX Researcher, Designer de
-        Interação, Designer Visual, Designer Digital e Designer Gráfico em São
-        Paulo, atualmente na Work & Co.
-      </p>
+      {/* the gallery opens projects with buttons; these are the same five as real links */}
       <nav className="sr-only" aria-label="Case studies">
         {(Object.keys(projects) as ProjectId[]).map((id) => (
           <a
@@ -1112,7 +1099,7 @@ function ProjectPage({
                 // srcset before src, or some browsers start fetching the original
                 {...responsive(img)}
                 src={img}
-                alt=""
+                alt={`${project.title} — ${project.subtitle} by Gabriel Braga, image ${i + 1} of ${project.images.length}`}
                 loading={i === 0 ? "eager" : "lazy"}
                 decoding="async"
                 className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
@@ -1202,7 +1189,7 @@ function ProjectPage({
                   // srcset before src, or some browsers start fetching the original
                   {...responsive(img)}
                   src={img}
-                  alt=""
+                  alt={`${project.title} — ${project.subtitle} by Gabriel Braga, image ${i + 1} of ${project.images.length}`}
                   data-project-media={i}
                   loading={i === 0 ? "eager" : "lazy"}
                   decoding="async"
@@ -1446,6 +1433,12 @@ export default function App() {
       ?.setAttribute("content", page.title)
     document
       .querySelector('meta[property="og:description"]')
+      ?.setAttribute("content", page.description)
+    document
+      .querySelector('meta[name="twitter:title"]')
+      ?.setAttribute("content", page.title)
+    document
+      .querySelector('meta[name="twitter:description"]')
       ?.setAttribute("content", page.description)
     document
       .querySelector('meta[property="og:url"]')

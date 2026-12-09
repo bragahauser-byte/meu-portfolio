@@ -45,7 +45,8 @@ type Mats = {
   insert: THREE.Material // printed paper
   film: THREE.Material // clear sleeve over the paper
   paperBack: THREE.Material
-  throughPaper: THREE.Material
+  throughPaper: THREE.Material // the insert seen through the lid and spine, from inside
+  throughTray: THREE.Material // the same, through the tray side
 }
 
 // Case geometry depends only on the platform, never on the game: the same
@@ -519,12 +520,44 @@ function materials(spec: CaseSpec, wrap: THREE.Texture, wear?: Wear): Mats {
     film.roughness = 0.3
   }
   const paperBack = new THREE.MeshStandardMaterial({ color: srgb(spec.inner), roughness: 0.8 })
-  // the back of the printed insert, seen from inside the case through the
-  // clear plastic: the cover art mirrored and paled by the paper it shows
-  // through
-  const tint = srgb(spec.plastic).lerp(new THREE.Color(1, 1, 1), 0.45)
-  const throughPaper = new THREE.MeshPhysicalMaterial({ map: wrap, color: tint, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  return { shell, panel, detail, insert, film, paperBack, throughPaper }
+  // The insert seen from INSIDE an open clear case. It is one printed sheet
+  // wrapped round the outside (back | spine | front); from inside it shows
+  // through the floor of each half, reversed, as one continuous spread:
+  // the front's art under the lid, the spine's in the fold, the back's
+  // under the tray. Nothing is laid "on" the plastic: the print is behind a
+  // 1.5 mm coloured wall, so it takes the plastic's colour the way light
+  // through tinted plastic does (a multiply, saturated, never washed out
+  // to white), its contrast softened by the wall's own scatter, and it
+  // shines with the plastic's surface, not with paper.
+  const plastic = srgb(spec.plastic)
+  const through = (depth: number) => {
+    const tint = new THREE.Color(1, 1, 1).lerp(plastic, depth)
+    const m = new THREE.MeshPhysicalMaterial({
+      map: wrap,
+      color: tint,
+      // the wall scatters a little of its own colour over the print
+      emissive: plastic.clone().multiplyScalar(0.05 + depth * 0.08),
+      roughness: 0.32,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12,
+      metalness: 0,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    })
+    if (wear) {
+      m.clearcoatRoughnessMap = wear.tile(wear.scuffs, 220)
+      m.bumpMap = wear.tile(wear.pebble, 60)
+      m.bumpScale = 0.18
+    }
+    return m
+  }
+  // Blu-ray Elite trays (PS4/PS5) carry more moulded plastic under the disc
+  // (the ring, the petals' base, the ribs), so the back's print is deeper in
+  // blue there; the Amaray dish of the 360 is thinner.
+  const throughPaper = through(spec.tray === "ring" ? 0.6 : 0.5)
+  const throughTray = through(spec.tray === "ring" ? 0.7 : 0.56)
+  return { shell, panel, detail, insert, film, paperBack, throughPaper, throughTray }
 }
 
 // Outline of one half, seen from outside: rounder corners on the opening
@@ -683,6 +716,15 @@ export function buildCase(platform: PlatformId, wrap: THREE.Texture, labels: (TH
     layers.position.set(W - (W - e.lipW) / 2 + 0.2, 0, 0)
     out.add(layers)
   }
+  if (spec.opacity < 1) {
+    // from inside, under the disc: the back of the insert, reversed — its
+    // edge by the spine on the left, as the open case lies (PS2's black case
+    // hides it; that case keeps its own, opaque interior)
+    const inside = insertPlane(W - e.lipW - 2.4, H - 2 * e.lipW - 2.4, SPINE_U0, 0, M.throughTray)
+    inside.position.set((W - e.lipW) / 2 - 0.2, 0, t + 0.06)
+    inside.renderOrder = 1
+    back.add(inside)
+  }
 
   // ── spine ──
   const spine = new THREE.Group()
@@ -698,6 +740,15 @@ export function buildCase(platform: PlatformId, wrap: THREE.Texture, labels: (TH
     layers.rotation.y = -Math.PI / 2
     layers.position.set(-st, 0, D / 2 - t / 2)
     spine.add(layers)
+    // from inside, in the fold: the spine's print, reversed (the lid's side
+    // of it towards the lid), between the two hinge knuckles
+    if (spec.opacity < 1) {
+      const inside = insertPlane(D - t * 2.4, H - 2 * e.lipW - 2.4, SPINE_U1, SPINE_U0, M.throughPaper)
+      inside.rotation.y = Math.PI / 2
+      inside.position.set(0.06, 0, D / 2 - t / 2)
+      inside.renderOrder = 1
+      spine.add(inside)
+    }
     // the sleeve frame continues across the spine at top and bottom
     for (const s of [1, -1]) {
       const cap = box(e.lipH + 0.3, e.lipW, D - 0.4, 0.15, M.shell)

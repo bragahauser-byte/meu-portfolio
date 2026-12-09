@@ -220,6 +220,7 @@ type Slot = {
   swayAmt: number
   tilt: { x: number; y: number; z: number } // leaning towards the pointer (see "presentation")
   left: number // distance from the case's centre to its left edge (mm), live
+  zf: number // how far its face nearest the camera stands in front of its centre (mm), live
   gone: boolean
 }
 
@@ -481,20 +482,28 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
   const toWorldX = (px: number) => (px - size.w / 2) * wpp
   const bandY = () => -((layout.top + layout.bottom) / 2 - size.h / 2) * wpp
 
-  // x (world, z = 0 plane) of a slot's centre for relative index k
-  // k = ±1 peeks in at the edge; k = ±2 stands just behind it, a little
-  // further out (a stack: there is more to come); beyond that, off screen.
-  const slotX = (k: number, left: number) => {
-    const front = layout.center ? toWorldX(size.w / 2) : toWorldX(layout.anchor) + left
-    const peek = layout.center ? Math.max(24, (size.w - caseWpx) / 2 - 10) : caseWpx * 0.36
-    const right = toWorldX(size.w - peek + caseWpx / 2)
-    const roomLeft = layout.center || layout.anchor > caseWpx * 0.55
-    const leftX = roomLeft ? toWorldX(peek - caseWpx / 2) : toWorldX(-caseWpx * 0.9)
-    const stack = caseWpx * 0.13 * wpp
+  // x (world, z = 0 plane) of a slot's centre for relative index k.
+  // k = ±1 peeks in at the screen edge, only a sliver of it (PEEK of its
+  // apparent width, the same on both sides): the object in front is the
+  // only protagonist, the others just say there is more. Beyond, off screen.
+  // `zf`: how far the object's nearest face stands in front of its slot.
+  // Perspective draws that face a little larger, so it is that face's left
+  // edge that has to land on the grid (the Experience column), not the
+  // centre plane's — otherwise a case sits a few pixels left of the column.
+  const PEEK = 0.14
+  const slotX = (k: number, left: number, zf = 0) => {
+    const front = layout.center ? toWorldX(size.w / 2) : (toWorldX(layout.anchor) * (dist - zf)) / dist + left
+    // a neighbour stands 120 mm back and turned 0.3 rad: its apparent half width
+    const appHalf = (caseWpx / 2) * Math.cos(0.3) * (dist / (dist + 120))
+    let vis = PEEK * appHalf * 2
+    // phones: the sliver never reaches the object in front
+    if (layout.center) vis = Math.max(12, Math.min(vis, (size.w - caseWpx) / 2 - 16))
+    const right = toWorldX(size.w - vis + appHalf)
+    const roomLeft = layout.center || layout.anchor > vis + 24
+    const leftX = roomLeft ? toWorldX(vis - appHalf) : toWorldX(-caseWpx * 0.9)
     const far = W_REF * 1.6
     // one object on each side, never two: the next in line waits off screen
     // and slides in from there
-    void stack
     const past = (a: number) => far * a
     if (k >= 0) return k <= 1 ? front + (right - front) * k : right + past(k - 1)
     return k >= -1 ? front + (front - leftX) * k : leftX - past(-k - 1)
@@ -665,6 +674,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       swayAmt: 0,
       tilt: { x: 0, y: 0, z: 0 },
       left: W_REF / 2,
+      zf: 0,
       gone: false,
     }
     s.pending = build(index).then((b) => {
@@ -704,22 +714,53 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     if (!b) return
     b.rig.setOpen(s.open)
     b.rig.root.position.set(0, 0, 0)
-    b.rig.root.updateMatrixWorld(true)
-    // measure in the rig's own frame
-    const inv = new THREE.Matrix4().copy(b.rig.root.matrixWorld).invert()
+    // Measure in the rig's own frame, composing each part's local matrices up
+    // to the rig: world matrices carry the slot's turn and are only as fresh
+    // as the last render, and a neighbour measured that way (turned 0.3 rad)
+    // came out a few millimetres wide and 50 mm deep — so every case that
+    // slid in stood off the Experience column until the next re-measure.
+    const root = b.rig.root
+    const rel = (o: THREE.Object3D) => {
+      const r = new THREE.Matrix4()
+      for (let x: THREE.Object3D | null = o; x && x !== root; x = x.parent) {
+        x.updateMatrix()
+        r.premultiply(x.matrix)
+      }
+      return r
+    }
     box3.makeEmpty()
     const tmp = new THREE.Box3()
     b.rig.root.traverse((o) => {
       const m = o as THREE.Mesh
       // tori (hub and tray rings) sit inside the case but their boxes overshoot when turned
       if (!m.isMesh || !m.geometry || m.name === "pick" || m.geometry.type === "TorusGeometry") return
+      // round parts (a record, its label, its rim): the box of a turned
+      // circle is up to √2 too wide — a record spun to 45° pushed the sleeve
+      // a few centimetres right of the grid. Measure their real outline.
+      const p = (m.geometry as THREE.BufferGeometry & { parameters?: Record<string, number> }).parameters
+      const ring = m.geometry.type === "RingGeometry" ? p?.outerRadius : m.geometry.type === "CircleGeometry" ? p?.radius : 0
+      const cyl = m.geometry.type === "CylinderGeometry" ? Math.max(p?.radiusTop ?? 0, p?.radiusBottom ?? 0) : 0
+      if (ring || cyl) {
+        const mw = rel(m)
+        const hh = cyl ? (p?.height ?? 0) / 2 : 0
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * Math.PI * 2
+          for (const y of cyl ? [-hh, hh] : [0]) {
+            if (ring) vC.set(Math.cos(a) * ring, Math.sin(a) * ring, 0)
+            else vC.set(Math.cos(a) * cyl, y, Math.sin(a) * cyl)
+            box3.expandByPoint(vC.applyMatrix4(mw))
+          }
+        }
+        return
+      }
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
-      tmp.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).applyMatrix4(inv)
+      tmp.copy(m.geometry.boundingBox!).applyMatrix4(rel(m))
       box3.union(tmp)
     })
     box3.getCenter(vC)
     s.model.position.copy(vC).multiplyScalar(-1)
     s.left = vC.x - box3.min.x
+    s.zf = box3.max.z - vC.z
     if (s.open > 0.02) {
       const sz = box3.getSize(new THREE.Vector3())
       s.hit.scale.set(sz.x, sz.y, sz.z)
@@ -1157,7 +1198,7 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
     // while the object in front is open its neighbours step aside (further on
     // narrow screens), so an open book or a record out of its sleeve has room
     const aside = k !== 0 ? Math.sign(k) * frontOpen * caseWpx * wpp * (size.w < 900 ? 0.95 : 0.55) : 0
-    s.slot.position.set((slotX(k, ak < 1 ? s.left * (1 - ak) + (W_REF / 2) * ak : W_REF / 2) + aside) * depth, bandY() * depth, z)
+    s.slot.position.set((slotX(k, ak < 1 ? s.left * (1 - ak) + (W_REF / 2) * ak : W_REF / 2, ak < 1 ? s.zf * (1 - ak) : 0) + aside) * depth, bandY() * depth, z)
     s.slot.rotation.set(0.04, -clamp(k, -1.5, 1.5) * 0.3, 0)
     // narrow screens: an open case shrinks to fit beside the anchor (centred
     // on phones: across the whole width)
