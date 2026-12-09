@@ -16,15 +16,15 @@
       "name": "Work & Co",
       "url": "https://www.work.co/",
       "role": "Designer",
-      "startDate": "2026"
+      "startDate": "2026-10"
     },
     "previously": [
       {
         "name": "Cherey",
         "url": "https://www.instagram.com/cherey.br/",
         "role": "Internship",
-        "startDate": "2024",
-        "endDate": "2026"
+        "startDate": "2024-07",
+        "endDate": "2026-03"
       }
     ],
     "education": {
@@ -32,8 +32,8 @@
       "alternateName": "Anhembi Morumbi",
       "url": "https://landing.anhembi.br/curso/design-digital-bacharelado",
       "program": "Digital Design",
-      "startDate": "2023",
-      "endDate": "2026"
+      "startDate": "2023-02",
+      "endDate": "2026-11"
     },
     "location": {
       "locality": "São Paulo",
