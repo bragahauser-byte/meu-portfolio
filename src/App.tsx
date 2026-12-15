@@ -41,7 +41,7 @@ import imgDec8 from "@/imports/Decolar/08.webp"
 import imgDec9 from "@/imports/Decolar/09.webp"
 import imgDec10 from "@/imports/Decolar/10.webp"
 
-import MetroDemo from "./MetroDemo"
+import MetroDemo, { type DemoKind } from "./MetroDemo"
 
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
 import imgMtC1 from "@/imports/Metro/card-1.webp"
@@ -77,7 +77,7 @@ type ProjectId = "playstation" | "decolar" | "metro" | "soundroom"
 type ScreenVideo = {
   // a recording, or "demo": an animation built in code (src/MetroDemo.tsx)
   src?: string
-  demo?: "metro"
+  demo?: DemoKind
   // the image's own aspect ratio (width / height)
   frame: number
   // the screen inside the image, in % of the image: left, top, width, height
@@ -90,10 +90,10 @@ type ScreenVideo = {
   radius?: number
 }
 
-// The Metro walkthrough is animated in code from the 393×852 screens
-// (src/MetroDemo.tsx), not a recording: crop and size are the screen itself.
+// The Metro walkthroughs are animated in code from the 393×852 screens
+// (src/MetroDemo.tsx), not recordings: crop and size are the screen itself.
 const metroVideo = {
-  demo: "metro" as const,
+  demo: "ticket" as DemoKind,
   crop: [0, 0, 393, 852] as [number, number, number, number],
   size: [393, 852] as [number, number],
   radius: 32 / 393,
@@ -199,6 +199,13 @@ const projects: Record<ProjectId, {
       // 01 · overview: the phone screen, 393×852 at 720,377 on the 1834×1606 slide
       0: {
         ...metroVideo,
+        frame: 1834 / 1606,
+        rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
+      },
+      // 03 · Home → map → Home, the phone at the same spot
+      2: {
+        ...metroVideo,
+        demo: "map",
         frame: 1834 / 1606,
         rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
       },
@@ -413,7 +420,7 @@ function MockupVideo({
           }}
         >
           {video.demo ? (
-            <MetroDemo armed={armed} playing={shouldPlay} />
+            <MetroDemo kind={video.demo} armed={armed} playing={shouldPlay} />
           ) : (
           <video
             ref={ref}
