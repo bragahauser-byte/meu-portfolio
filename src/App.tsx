@@ -6,7 +6,7 @@ import {
   useCallback,
   useRef,
 } from "react"
-import type { CSSProperties, RefObject } from "react"
+import type { CSSProperties, ReactNode, RefObject } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import seo from "./seo.json"
 import AboutPage from "./about/AboutPage"
@@ -151,6 +151,31 @@ const metroText = [
   `Beyond convenience, the project explores how thoughtful digital experiences can contribute to urban mobility. By reducing friction in everyday interactions, simplifying access to information, and bringing essential services together, Metro SP aims to make public transportation more efficient and approachable for everyone.`,
 ]
 
+// closes the Metro text, in grey, with its external links
+const ext = "text-secondary underline underline-offset-[3px] decoration-1 transition-colors hover:text-[var(--link-hover)] focus-visible:text-[var(--link-hover)]"
+const metroNote = (
+  <div className="type-body m-0 text-secondary [word-break:break-word]">
+    <p className="m-0 font-semibold">Experimental project</p>
+    <p className="m-0">
+      An independent, non-commercial design study exploring digital mobility for São Paulo. Inspired by{" "}
+      <a className={ext} href="https://work.co/clients/mta/" target="_blank" rel="noopener noreferrer">
+        Work &amp; Co.’s MTA project
+      </a>
+      .
+    </p>
+    <p className="m-0 mt-[28px]">
+      <a
+        className={ext}
+        href="https://bragahauser-byte.github.io/metro-sp/?v=-46.6562%2C-23.5663%2C11.5"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Explore beta
+      </a>
+    </p>
+  </div>
+)
+
 const soundroomText = [
   `Music consumption has never been so intense on a global scale, with listeners dedicating hours a week to listening. Even so, the way music is experienced and discussed has become progressively superficial, shaped by algorithms and fragmented habits. Soundroom emerges in this context proposing a change of perspective: treating music not only as content to be consumed, but as culture to be reflected upon, shared, and debated.`,
   `The main friction lies in the contrast between frequency and depth. Although music is a constant part of daily life, meaningful engagement — especially with full albums and independent artists — has been weakening. Listening becomes passive, guided by automatic recommendations, while critical analysis is restricted to a few. This limits discovery and impoverishes the user's relationship with music.`,
@@ -163,6 +188,8 @@ const projects: Record<ProjectId, {
   title: string
   subtitle: string
   paragraphs: string[]
+  // shown after the paragraphs, e.g. a note with outside links
+  note?: ReactNode
   images: string[]
   // screen recordings layered on top of some images, by image index
   videos?: Record<number, ScreenVideo>
@@ -192,6 +219,7 @@ const projects: Record<ProjectId, {
     title: "São Paulo Metro",
     subtitle: "Design Study",
     paragraphs: metroText,
+    note: metroNote,
     images: [imgMt1, imgMt2, imgMt3, imgMt4, imgMt5, imgMt6, imgMt7, imgMt8, imgMt9],
     // 02 · ticket and 07 · map: enlarged phones bleeding off the bottom
     positions: { 1: "top", 6: "top" },
@@ -1038,6 +1066,7 @@ function ProjectPage({
               {p}
             </p>
           ))}
+          {project.note}
         </div>
         <div className="flex flex-col gap-[20px]">
           {project.images.map((img, i) => (
@@ -1117,6 +1146,7 @@ function ProjectPage({
                   {p}
                 </p>
               ))}
+              {project.note}
             </div>
           </div>
         </div>

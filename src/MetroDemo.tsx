@@ -20,6 +20,10 @@ import imgOlho203 from "@/imports/Metro/demo/olho-203.webp"
 import imgBilhete from "@/imports/Metro/demo/bilhete.webp"
 import imgAprovado from "@/imports/Metro/demo/aprovado.webp"
 import imgMapa from "@/imports/Metro/demo/mapa.webp"
+import imgValido41 from "@/imports/Metro/demo/valido-41.webp"
+import imgValido40 from "@/imports/Metro/demo/valido-40.webp"
+import imgValido39 from "@/imports/Metro/demo/valido-39.webp"
+import imgValido38 from "@/imports/Metro/demo/valido-38.webp"
 
 export type DemoKind = "ticket" | "map"
 
@@ -249,6 +253,17 @@ const ticket: Demo = (() => {
       frames: [...opened, f(VAL, 1, 0, 1, FADE), f(VAL + 200, 1, 0, 0.982, STD), f(VAL + 420, 1, 0, 1), ...cleared(GONE, 14)],
     },
     { style: band(584, H), img: imgBilhete, frames: [...opened, ...cleared(GONE, 14)] },
+    // "Válido por 0:42" counts down once a second while the code is shown;
+    // each value is the line itself (white ground), laid over the one before
+    {
+      style: band(584, H),
+      frames: [...opened, ...cleared(GONE, 14)],
+      kids: [imgValido41, imgValido40, imgValido39, imgValido38].map((img, i) => ({
+        style: box(48, 593, 297, 17),
+        img,
+        frames: [at(0, { opacity: 0 }), at(3600 + i * 1000, { opacity: 0 }), at(3600 + i * 1000, { opacity: 1 }), at(L, { opacity: 1 })],
+      })),
+    },
     // 01.2 Access approved: a soft disc of light spreads once, the mark
     // grows in, the tick draws itself, then the message and the balance
     {
