@@ -41,23 +41,6 @@ import imgDec8 from "@/imports/Decolar/08.webp"
 import imgDec9 from "@/imports/Decolar/09.webp"
 import imgDec10 from "@/imports/Decolar/10.webp"
 
-// ── Aviva detail ──────────────────────────────────────────────────────────────
-import imgAvC1 from "@/imports/Aviva/card-1.webp"
-import imgAvC2 from "@/imports/Aviva/card-2.webp"
-import imgAvC3 from "@/imports/Aviva/card-3.webp"
-import imgAv1 from "@/imports/Aviva/01.webp"
-import imgAv2 from "@/imports/Aviva/02.webp"
-import imgAv3 from "@/imports/Aviva/03.webp"
-import imgAv4 from "@/imports/Aviva/04.webp"
-import imgAv5 from "@/imports/Aviva/05.webp"
-import imgAv6 from "@/imports/Aviva/06.webp"
-import imgAv7 from "@/imports/Aviva/07.webp"
-import imgAv8 from "@/imports/Aviva/08.webp"
-import imgAv9 from "@/imports/Aviva/09.webp"
-import imgAv10 from "@/imports/Aviva/10.webp"
-import vidAvMenu from "@/imports/Aviva/menu.mp4"
-import vidAvProduto from "@/imports/Aviva/produto.mp4"
-
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
 import imgMtC1 from "@/imports/Metro/card-1.webp"
 import imgMtC2 from "@/imports/Metro/card-2.webp"
@@ -82,7 +65,9 @@ import imgSnd6 from "@/imports/Soundroom/06.webp"
 import { responsive } from "./responsive"
 
 // ── Types & data ──────────────────────────────────────────────────────────────
-type ProjectId = "playstation" | "decolar" | "aviva" | "metro" | "soundroom"
+// Aviva is off the site for now (dec/2026): its images stay in src/imports/Aviva
+// and the commit that removed it can be reverted to bring it back.
+type ProjectId = "playstation" | "decolar" | "metro" | "soundroom"
 
 // A screen recording placed inside the flat screen of a mockup image.
 // The recordings show the 1067.43×690 prototype screen centred on a #2C2C2C
@@ -102,23 +87,6 @@ type ScreenVideo = {
   radius?: number
 }
 
-const avivaMenuVideo = {
-  src: vidAvMenu,
-  crop: [428, 129, 1064, 686] as [number, number, number, number],
-  size: [1920, 944] as [number, number],
-}
-const avivaScreenRect: [number, number, number, number] = [
-  (160 / 1388) * 100,
-  15.5,
-  (1067.43 / 1388) * 100,
-  69,
-]
-const avivaProductVideo = {
-  src: vidAvProduto,
-  crop: [428, 127, 1064, 686] as [number, number, number, number],
-  size: [1920, 942] as [number, number],
-}
-
 // The Metro prototype was recorded at 90%: the 393×852 phone screen sits at
 // 783.15,88.6 (353.7×766.8, corners 28.8) on the 1920×944 #EBEBEB canvas.
 const metroVideo = {
@@ -131,7 +99,7 @@ const metroVideo = {
 // "bg" marks a mockup slide with a flat background: the mobile gallery shows
 // these whole (object-contain, blending into bg) instead of cropping them.
 // Full-bleed photos have no bg and are always object-cover.
-// Order on the home: Decolar, Aviva, São Paulo Metro, PlayStation, Soundroom.
+// Order on the home: Decolar, São Paulo Metro, PlayStation, Soundroom.
 const carouselItems: {
   img: string
   project: ProjectId
@@ -141,18 +109,6 @@ const carouselItems: {
   { img: imgC2, project: "decolar", bg: "#F4F5F0" },
   { img: imgC3, project: "decolar" },
   { img: imgC4, project: "decolar", bg: "#F4F5F0" },
-  { img: imgAvC1, project: "aviva" },
-  { img: imgAvC2, project: "aviva" },
-  {
-    img: imgAvC3,
-    project: "aviva",
-    bg: "#2C2C2C",
-    video: {
-      ...avivaMenuVideo,
-      frame: 2148 / 2000,
-      rect: [(176 / 2148) * 100, 21, (1795 / 2148) * 100, 58],
-    },
-  },
   {
     img: imgMtC1,
     project: "metro",
@@ -182,12 +138,6 @@ const decolarText = [
   `The main difficulty lies in the group process itself. Much of the planning happens outside the product, through WhatsApp conversations, shared links, and different opinions. Aligning everything manually takes time, generates doubts, and ultimately stalls the decision. The longer the group takes, the greater the chance of losing interest and giving up altogether. The goal of the project was to make this process simpler and more organized, helping the group reach a decision more quickly and clearly — not by eliminating collaboration, but by better structuring how it happens.`,
   `The insight was realizing that the problem isn't a lack of options, but a lack of clarity. When each person can express their preferences individually, and this input is organized intelligently, deciding becomes much easier. From there, the solution took shape as a system based on a quick quiz, where each person indicates their budget, dates, travel style, and interests. Based on these answers, the product suggests three destinations that best match the group's profile, showing a compatibility percentage for each one to help guide the choice.`,
   `As a result, the process becomes less confusing and more guided, increasing the chances of the group actually making a decision. And if it's not yet time to buy, the experience continues through a shared piggy bank, helping the group manage money together and stay engaged until the trip finally happens.`,
-]
-
-const avivaText = [
-  `Aviva is a Brazilian independent denim label, and Remanesce is its first collection, developed as a collaborative project for the Fashion Design undergraduate thesis (TCC) at Universidade Anhembi Morumbi. The project brought together fashion and digital design to translate the brand’s identity, creative concept and craftsmanship into an online shopping experience.`,
-  `The e-commerce was designed to balance editorial storytelling with functionality, allowing the collection’s garments, textures and visual language to take center stage. Through curated product discovery, immersive campaign imagery and intuitive navigation, the experience encourages exploration while maintaining a seamless shopping journey.`,
-  `The result is a digital storefront that connects fashion, storytelling and commerce, reflecting the essence of Aviva while bringing its first collection to life online.`,
 ]
 
 const metroText = [
@@ -234,20 +184,6 @@ const projects: Record<ProjectId, {
       imgDec9,
       imgDec10,
     ],
-  },
-  aviva: {
-    title: "Aviva",
-    subtitle: "E-commerce design",
-    paragraphs: avivaText,
-    images: [imgAv1, imgAv2, imgAv3, imgAv4, imgAv5, imgAv6, imgAv7, imgAv8, imgAv9, imgAv10],
-    // short text: title at the top, body resting on the bottom margin
-    shortText: true,
-    videos: {
-      // 06 · product page and 08 · menu: the same 1067.43×690 screen at
-      // 160,155 on the dark 1388×1000 slide
-      5: { ...avivaProductVideo, frame: 1388 / 1000, rect: avivaScreenRect },
-      7: { ...avivaMenuVideo, frame: 1388 / 1000, rect: avivaScreenRect },
-    },
   },
   metro: {
     title: "São Paulo Metro",
@@ -1212,7 +1148,6 @@ function ProjectPage({
 // ── Root ──────────────────────────────────────────────────────────────────────
 const pathToProject: Record<string, ProjectId> = {
   "/decolar": "decolar",
-  "/aviva": "aviva",
   "/sao-paulo-metro": "metro",
   "/sound-room": "soundroom",
   "/playstation-connect": "playstation",
@@ -1233,7 +1168,6 @@ const aboutToPath: Record<AboutView, string> = {
 }
 const projectToPath: Record<ProjectId, string> = {
   decolar: "/decolar",
-  aviva: "/aviva",
   metro: "/sao-paulo-metro",
   soundroom: "/sound-room",
   playstation: "/playstation-connect",

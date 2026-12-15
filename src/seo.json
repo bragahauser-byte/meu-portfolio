@@ -90,8 +90,8 @@
   },
   "home": {
     "title": "Gabriel Braga — Designer in São Paulo, Brazil | Product, UX/UI & Visual Design",
-    "description": "Gabriel Braga is a designer based in São Paulo, Brazil, currently at Work & Co. Selected work across product design, UX/UI, interface and visual design: Decolar, Aviva, São Paulo Metro, PlayStation Connect and Soundroom.",
-    "lastmod": "2026-12-09"
+    "description": "Gabriel Braga is a designer based in São Paulo, Brazil, currently at Work & Co. Selected work across product design, UX/UI, interface and visual design: Decolar, São Paulo Metro, PlayStation Connect and Soundroom.",
+    "lastmod": "2026-12-15"
   },
   "routes": {
     "decolar": {
@@ -100,13 +100,6 @@
       "title": "Decolar — UX/UI Case Study | Gabriel Braga",
       "description": "Decolar design study by designer Gabriel Braga: a quiz-based flow that helps groups of friends align on a trip, with destination matches and a shared piggy bank.",
       "lastmod": "2026-11-18"
-    },
-    "aviva": {
-      "path": "/aviva/",
-      "name": "Aviva",
-      "title": "Aviva — E-commerce Design | Gabriel Braga",
-      "description": "Aviva e-commerce by Gabriel Braga: the online store for Remanesce, the first collection of an independent Brazilian denim label, created for the Fashion Design thesis at Universidade Anhembi Morumbi.",
-      "lastmod": "2026-11-17"
     },
     "metro": {
       "path": "/sao-paulo-metro/",
