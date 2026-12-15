@@ -41,6 +41,8 @@ import imgDec8 from "@/imports/Decolar/08.webp"
 import imgDec9 from "@/imports/Decolar/09.webp"
 import imgDec10 from "@/imports/Decolar/10.webp"
 
+import MetroDemo from "./MetroDemo"
+
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
 import imgMtC1 from "@/imports/Metro/card-1.webp"
 import imgMtC2 from "@/imports/Metro/card-2.webp"
@@ -53,7 +55,6 @@ import imgMt6 from "@/imports/Metro/06.webp"
 import imgMt7 from "@/imports/Metro/07.webp"
 import imgMt8 from "@/imports/Metro/08.webp"
 import imgMt9 from "@/imports/Metro/09.webp"
-import vidMtVisaoGeral from "@/imports/Metro/visao-geral.mp4"
 
 // ── Soundroom detail ──────────────────────────────────────────────────────────
 import imgSnd1 from "@/imports/Soundroom/01.webp"
@@ -74,7 +75,9 @@ type ProjectId = "playstation" | "decolar" | "metro" | "soundroom"
 // canvas; only that screen is shown, cropped exactly, on top of the same
 // screen in the still image (which stays underneath as its poster).
 type ScreenVideo = {
-  src: string
+  // a recording, or "demo": an animation built in code (src/MetroDemo.tsx)
+  src?: string
+  demo?: "metro"
   // the image's own aspect ratio (width / height)
   frame: number
   // the screen inside the image, in % of the image: left, top, width, height
@@ -87,12 +90,12 @@ type ScreenVideo = {
   radius?: number
 }
 
-// The Metro prototype was recorded at 90%: the 393×852 phone screen sits at
-// 783.15,88.6 (353.7×766.8, corners 28.8) on the 1920×944 #EBEBEB canvas.
+// The Metro walkthrough is animated in code from the 393×852 screens
+// (src/MetroDemo.tsx), not a recording: crop and size are the screen itself.
 const metroVideo = {
-  src: vidMtVisaoGeral,
-  crop: [783.15, 88.6, 353.7, 766.8] as [number, number, number, number],
-  size: [1920, 944] as [number, number],
+  demo: "metro" as const,
+  crop: [0, 0, 393, 852] as [number, number, number, number],
+  size: [393, 852] as [number, number],
   radius: 32 / 393,
 }
 
@@ -409,6 +412,9 @@ function MockupVideo({
               : undefined,
           }}
         >
+          {video.demo ? (
+            <MetroDemo armed={armed} playing={shouldPlay} />
+          ) : (
           <video
             ref={ref}
             src={armed ? video.src : undefined}
@@ -426,6 +432,7 @@ function MockupVideo({
               height: `${(vh / ch) * 100}%`,
             }}
           />
+          )}
         </div>
       </div>
     </div>
