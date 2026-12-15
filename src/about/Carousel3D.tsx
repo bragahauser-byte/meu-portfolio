@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { CSSProperties, RefObject } from "react"
 import type { Category, Favorite } from "./data"
 import { cases, SPINE_U0, SPINE_U1 } from "./games/platforms"
+import { t } from "../i18n"
 
 // ── Looping 3D carousel (Albums, Screen, Books; Games without WebGL) ────────
 // Pure CSS 3D, laid out and animated exactly like the WebGL games stage so
@@ -261,7 +262,7 @@ export default function Carousel3D({
       className={`c3d-stage c3d-${kind}`}
       data-pointer="invert"
       style={{ perspective: `${persp.toFixed(1)}px`, perspectiveOrigin: "50% 50%" } as CSSProperties}
-      aria-roledescription="carousel"
+      aria-roledescription={t.about.carousel}
     >
       <div className="c3d-origin" style={{ left: "50%", top: "50%" }}>
         <div className="c3d-world">

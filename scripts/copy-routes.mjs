@@ -130,7 +130,10 @@ const page = (type, url, { title, description }, extra = {}) => ({
 
 function render(meta, url, nodes) {
   const html = withMeta(baseHtml, { ...meta, url })
-  return swap(html, /<!-- seo:jsonld[^>]*-->/, () => jsonLd(nodes), 'seo:jsonld slot')
+  // the profiles (no longer listed on the page) stay as rel="me" links,
+  // next to the JSON-LD sameAs that names the same accounts
+  const me = P.profiles.map(p => `<link rel="me" href="${escAttr(p.url)}" />`).join('\n    ')
+  return swap(html, /<!-- seo:jsonld[^>]*-->/, () => jsonLd(nodes) + '\n    ' + me, 'seo:jsonld slot')
 }
 
 const written = []

@@ -130,18 +130,6 @@ a.about-link { padding-bottom: 2px; }
   color: var(--ink-body);
 }
 .about-body p { margin: 0 0 56px; }
-/* the body's bottom padding moves under Elsewhere */
-.about-view > .about-body { padding-bottom: 0; }
-
-/* Elsewhere: a header-style column after the text, on the Experience column */
-.about-elsewhere {
-  margin: 0 0 0 var(--c2);
-  width: calc(var(--c4r) - var(--c2));
-  padding: 96px 0 120px;
-  animation: about-fade 600ms var(--ease-standard) 900ms both;
-}
-.about-elsewhere .about-title { margin: 0; color: var(--c-label); }
-.about-elsewhere ul { display: flex; flex-wrap: wrap; gap: 0 24px; margin: 0; padding: 0; list-style: none; color: var(--c-secondary); }
 .about-body p:last-child { margin-bottom: 0; }
 .about-word { display: inline-block; }
 a.about-link-body { padding-bottom: 0; background-position: 0 calc(100% - 3px); }
@@ -730,21 +718,3 @@ a.about-link-body { padding-bottom: 0; background-position: 0 calc(100% - 3px); 
 .about-bottom { transition: opacity 260ms var(--ease-standard); }
 .about:has(.games-stage[data-zoom="true"]) .about-bottom { opacity: 0; pointer-events: none; }
 
-/* Elsewhere on the other layouts: the same margins as the text above it */
-@media (max-width: 899px) {
-  .about-elsewhere {
-    margin-left: max(var(--pad), env(safe-area-inset-left));
-    margin-right: max(var(--pad), env(safe-area-inset-right));
-    width: auto;
-    padding: 56px 0 calc(80px + env(safe-area-inset-bottom));
-  }
-}
-@media (max-width: 640px) {
-  .about-elsewhere { font-size: 14px; line-height: 20px; padding-top: 40px; }
-  .about-elsewhere ul { gap: 0 16px; }
-}
-@media (horizontal-viewport-segments: 2) {
-  .about-elsewhere { margin-left: calc(var(--seg2-left) + 24px); margin-right: 24px; width: auto; }
-}
-:root[data-fold='1'] .about-elsewhere { margin-left: calc(var(--seg2-left) + 24px); margin-right: 24px; width: auto; }
-@media (prefers-reduced-motion: reduce) { .about-elsewhere { animation-duration: 150ms; animation-delay: 0ms; } }

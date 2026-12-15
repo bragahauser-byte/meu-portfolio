@@ -1,4 +1,5 @@
 import type { PlatformId } from "./games/platforms"
+import { t, type Segment } from "../i18n"
 
 // Favorites shown on the About screens. Every entry credits its authors:
 // albums → artist, books → author, games → studio. Covers live in /public/about.
@@ -155,7 +156,7 @@ const leafableFirst = (list: Favorite[]) => [...list.filter(isLeafable), ...list
 export const books: Favorite[] = leafableFirst([
   book("design-of-everyday-things", "The Design of Everyday Things", "Don Norman", [22.9, 15.2, 2.7], false, 11, [217, 180, 49], [209, 169, 47]),
   book("thoughts-on-design", "Thoughts on Design", "Paul Rand", [27.3, 21.6, 1.2], true, 11, [128, 128, 128], [134, 134, 134]),
-  book("mamba-mentality", "The Mamba Mentality: How I Play", "Kobe Bryant, photographs by Andrew D. Bernstein", [28.2, 23.4, 2.5], true, 0, [21, 21, 21], [82, 80, 75]),
+  book("mamba-mentality", "The Mamba Mentality: How I Play", `Kobe Bryant, ${t.about.photosBy("Andrew D. Bernstein")}`, [28.2, 23.4, 2.5], true, 0, [21, 21, 21], [82, 80, 75]),
   book("vignelli-canon", "The Vignelli Canon", "Massimo Vignelli", [21.0, 14.8, 1.1], false, 12, [239, 78, 34], [239, 78, 34]),
   book("paul-rand-conversations", "Paul Rand: Conversations with Students", "Michael Kroeger", [20.3, 14.0, 1.2], true, 11, [253, 228, 52], [246, 192, 55]),
   book("ayrton-senna", "Ayrton Senna: Memories and Mementoes from a Life Lived at Full Speed", "Christopher Hilton", [31.0, 22.0, 4.0], true, 0, [53, 48, 35], [96, 79, 37]),
@@ -204,43 +205,8 @@ export const games: Favorite[] = [
 
 export const favorites: Record<Category, Favorite[]> = { albums, books, games }
 
-export const categoryLabel: Record<Category, string> = {
-  albums: "Albums",
-  books: "Books",
-  games: "Games",
-}
+export const categoryLabel: Record<Category, string> = t.about.categories
 
-// About text: one array per paragraph; links are { text, href }.
-export type Segment = string | { text: string; href: string }
-const g = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q).replace(/%20/g, "+")}`
-
-export const aboutParagraphs: Segment[][] = [
-  [
-    "I've been drawn to creating things for as long as I can remember. Born and raised in São Paulo, with family roots in ",
-    { text: "Tocos do Moji", href: g("tocos do moji mg") },
-    ", a small town in ",
-    { text: "Minas Gerais", href: g("Minas Gerais") },
-    ", I've always been curious about the world around me and the possibilities of making things from scratch.",
-  ],
-  [
-    "As a kid, I spent hours recreating scenes from cartoons with paper and cardboard, building little worlds for my toys. Years later, that same urge to create found a new playground: the internet. During my teenage years, I began experimenting with 3D animations, video intros, thumbnails, banners, and logos for gaming channels. What started as a hobby gradually turned into something more — my first steps into the world of design.",
-  ],
-  [
-    "Over time, I became increasingly interested not just in how things look, but in how they work, how they communicate, and how they shape people's experiences. That's what draws me to design: the opportunity to turn complex ideas into clear, thoughtful, and useful experiences.",
-  ],
-  [
-    "I'm particularly inspired by the work and thinking of ",
-    { text: "Massimo Vignelli", href: g("Massimo Vignelli") },
-    ", ",
-    { text: "Dieter Rams", href: g("Dieter Rams") },
-    ", and ",
-    { text: "Paul Rand", href: g("Paul Rand") },
-    ". Their approaches reinforce something I believe in: good design comes from intention. It's about understanding the problem, making deliberate decisions, finding the right relationships between elements, and knowing what to leave out.",
-  ],
-  [
-    "I'm naturally curious and enjoy learning by doing — exploring new tools, experimenting with different approaches, exchanging ideas, and constantly refining my work. I value critical thinking, meaningful collaboration, and decisions grounded in purpose rather than convention.",
-  ],
-  [
-    "Ultimately, the best design is the kind that gets out of the way, allowing the experience to speak for itself. If it doesn't make someone's life a little easier, what's the point?",
-  ],
-]
+// About text (src/i18n): one array per paragraph; links are { text, href }.
+export type { Segment }
+export const aboutParagraphs: Segment[][] = t.about.paragraphs

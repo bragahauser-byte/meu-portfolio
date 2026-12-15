@@ -8,6 +8,7 @@ import { albumsItems, albumsProfile } from "../albums/profile"
 import { booksItems, booksProfile } from "../books/profile"
 import { prepareWear } from "../games/wear"
 import { primeTrack } from "../useTrack"
+import { t } from "../../i18n"
 
 // Called by the About page when the visitor is idle there: the WebGL context,
 // its reflection environment and the game cases' wear (drawn in a worker) are
@@ -121,11 +122,6 @@ export default function ObjectStage({
     if (el && stage.current) stage.current.setLayout(measure(el, anchor))
   }, [anchor])
 
-  const label =
-    kind === "albums"
-      ? "Albums: left and right arrows browse, Enter takes the record out of its sleeve and plays it"
-      : kind === "books"
-        ? "Books: left and right arrows browse and turn pages, Enter opens or closes the book"
-        : "Games: left and right arrows browse, Enter opens the case"
-  return <div ref={ref} className="games-stage" data-pointer="invert" data-ready={ready} role="region" aria-roledescription="carousel" aria-label={label} tabIndex={0} />
+  const label = t.about.stage[kind]
+  return <div ref={ref} className="games-stage" data-pointer="invert" data-ready={ready} role="region" aria-roledescription={t.about.carousel} aria-label={label} tabIndex={0} />
 }

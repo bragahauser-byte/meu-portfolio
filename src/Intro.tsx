@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react"
 import type { CSSProperties } from "react"
 import "./intro.css"
 import { responsive } from "./responsive"
+import { t } from "./i18n"
 
 // ── Opening sequence ─────────────────────────────────────────────────────────
 // Plays once per session while the site actually loads (fonts + home images).
@@ -19,7 +20,7 @@ const OUT_MS = 1900
 const REVEAL_AT = 700 // ms into the exit when the Home starts its entrance
 const MAX_WAIT_MS = 8000
 
-const phrase = "If it doesn't make someone's life a little easier, what's the point?"
+const phrase = t.intro.phrase
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
@@ -118,9 +119,9 @@ export default function Intro({
         <div className="intro-bar" style={{ transform: `scaleX(${shown})` }} />
 
         <div className="intro-block intro-tl">
-          {["Gabriel Braga", "Designer", "São Paulo, Brazil"].map((t, i) => (
-            <span key={t} className="intro-line">
-              <span style={{ "--i": i } as CSSProperties}>{t}</span>
+          {t.intro.lines.map((line, i) => (
+            <span key={line} className="intro-line">
+              <span style={{ "--i": i } as CSSProperties}>{line}</span>
             </span>
           ))}
         </div>
@@ -135,7 +136,7 @@ export default function Intro({
 
         <div className="intro-block intro-bl">
           <span className="intro-line">
-            <span style={{ "--i": 3 } as CSSProperties}>Selected work</span>
+            <span style={{ "--i": 3 } as CSSProperties}>{t.intro.selectedWork}</span>
           </span>
           <span className="intro-line">
             <span className="intro-num" style={{ "--i": 4 } as CSSProperties}>

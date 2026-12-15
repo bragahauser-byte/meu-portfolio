@@ -45,7 +45,6 @@ import MetroDemo, { type DemoKind } from "./MetroDemo"
 
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
 import imgMtC1 from "@/imports/Metro/card-1.webp"
-import imgMtC2 from "@/imports/Metro/card-2.webp"
 import imgMt1 from "@/imports/Metro/01.webp"
 import imgMt2 from "@/imports/Metro/02.webp"
 import imgMt3 from "@/imports/Metro/03.webp"
@@ -64,6 +63,7 @@ import imgSnd4 from "@/imports/Soundroom/04.webp"
 import imgSnd5 from "@/imports/Soundroom/05.webp"
 import imgSnd6 from "@/imports/Soundroom/06.webp"
 import { responsive } from "./responsive"
+import { t, type HeroWord } from "./i18n"
 
 // ── Types & data ──────────────────────────────────────────────────────────────
 // Aviva is off the site for now (dec/2026): its images stay in src/imports/Aviva
@@ -123,45 +123,21 @@ const carouselItems: {
       rect: [(2351 / 6900) * 100, (829 / 6424) * 100, (2192 / 6900) * 100, (4766 / 6424) * 100],
     },
   },
-  { img: imgMtC2, project: "metro" },
   { img: imgC0, project: "playstation", bg: "#0B0C10" },
   { img: imgC1, project: "playstation" },
   { img: imgC5, project: "soundroom", bg: "#0B0C10" },
-]
-
-const psText = [
-  `Over the past decade, the gaming market has undergone a structural shift, with a growing number of gamers migrating from consoles to PC, driven by flexibility, performance, and more affordable price points. While competitors like Xbox have moved forward with initiatives such as Game Pass for PC, PlayStation has maintained a strong reliance on its console ecosystem. PlayStation Connect emerges as an exploration of how the brand could strategically enter the PC gaming space without diluting its premium positioning.`,
-  `The main friction lies not in interest in the games themselves, but in the commitment to the hardware. Many PC gamers don't reject PlayStation titles, but they avoid the need to purchase an additional console. They seek more direct access, more flexible pricing models, and continuity across devices — something the current ecosystem doesn't consistently provide. Understanding this, the goal became clear: create a structured way to expand PlayStation's presence on PC, offering a centralized experience that eliminated barriers to entry and adapted to the habits of this audience. More than just distributing games, the intention was to build a new gateway for the brand.`,
-  `The answer was PlayStation Connect, a dedicated launcher that consolidates distribution, identity, and access on a single platform. Since hardware commitment was the biggest barrier, the experience was designed to be fully native to PC, with no console required. Account continuity ensures that progress, trophies, and libraries carry over seamlessly across devices, closing the gap that currently pushes PC gamers away, while a subscription model responds to this audience's expectation for more flexible pricing. Together, these pieces turn Connect into a bridge between the PlayStation ecosystem and this new context of use, rather than just another storefront for ports.`,
-  `As a result, the project repositions PlayStation's presence on PC, moving away from a collection of isolated ports and towards a platform strategy. By reducing access friction and expanding brand reach, the solution points to a future where value lies less in hardware and more in the integrated service experience. If this platform were live, I would track launcher downloads, subscription conversion, and account-linking rates between console and PC as core indicators of adoption, complemented by a post-launch survey to understand how PC gamers perceive the brand's accessibility now that hardware is no longer the entry point.`,
-]
-
-const decolarText = [
-  `Planning a trip with friends seems exciting at first, but it can quickly turn into a problem. What starts simple transforms into long conversations, too many options, indecision, and lack of progress. Differences in expectations, budget, travel styles, and availability make it difficult for the group to align, and often the trip doesn't even happen. For platforms like Decolar, this is a critical point, since everything depends on the user's decision.`,
-  `The main difficulty lies in the group process itself. Much of the planning happens outside the product, through WhatsApp conversations, shared links, and different opinions. Aligning everything manually takes time, generates doubts, and ultimately stalls the decision. The longer the group takes, the greater the chance of losing interest and giving up altogether. The goal of the project was to make this process simpler and more organized, helping the group reach a decision more quickly and clearly — not by eliminating collaboration, but by better structuring how it happens.`,
-  `The insight was realizing that the problem isn't a lack of options, but a lack of clarity. When each person can express their preferences individually, and this input is organized intelligently, deciding becomes much easier. From there, the solution took shape as a system based on a quick quiz, where each person indicates their budget, dates, travel style, and interests. Based on these answers, the product suggests three destinations that best match the group's profile, showing a compatibility percentage for each one to help guide the choice.`,
-  `As a result, the process becomes less confusing and more guided, increasing the chances of the group actually making a decision. And if it's not yet time to buy, the experience continues through a shared piggy bank, helping the group manage money together and stay engaged until the trip finally happens.`,
-]
-
-const metroText = [
-  `São Paulo is a city in constant movement. With millions of people relying on public transportation every day, navigating the metro system should be as simple and seamless as possible.`,
-  `Metro SP is a digital mobility concept designed to make everyday commuting more practical, accessible, and intuitive. The idea was to bring essential metro services together in one place, transforming the smartphone into a central tool for navigating the city.`,
-  `Through a clean and user-friendly interface, the app allows users to plan routes, explore metro stations, check real-time service updates, and manage their tickets without relying on physical cards or paper tickets.`,
-  `One of its core features is the integration of QR Code ticketing, allowing passengers to access the metro directly through their smartphones. Users can also recharge their balance, manage payments, and keep track of their transactions in just a few steps.`,
-  `Beyond convenience, the project explores how thoughtful digital experiences can contribute to urban mobility. By reducing friction in everyday interactions, simplifying access to information, and bringing essential services together, Metro SP aims to make public transportation more efficient and approachable for everyone.`,
 ]
 
 // closes the Metro text, in grey, with its external links
 const ext = "text-secondary underline underline-offset-[3px] decoration-1 transition-colors hover:text-[var(--link-hover)] focus-visible:text-[var(--link-hover)]"
 const metroNote = (
   <div className="type-body m-0 text-secondary [word-break:break-word]">
-    <p className="m-0 font-semibold">Experimental project</p>
     <p className="m-0">
-      An independent, non-commercial design study exploring digital mobility for São Paulo. Inspired by{" "}
+      {t.projects.metro.note.before}
       <a className={ext} href="https://work.co/clients/mta/" target="_blank" rel="noopener noreferrer">
-        Work &amp; Co.’s MTA project
+        {t.projects.metro.note.link}
       </a>
-      .
+      {t.projects.metro.note.after}
     </p>
     <p className="m-0 mt-[28px]">
       <a
@@ -170,19 +146,11 @@ const metroNote = (
         target="_blank"
         rel="noopener noreferrer"
       >
-        Explore beta
+        {t.projects.metro.note.beta}
       </a>
     </p>
   </div>
 )
-
-const soundroomText = [
-  `Music consumption has never been so intense on a global scale, with listeners dedicating hours a week to listening. Even so, the way music is experienced and discussed has become progressively superficial, shaped by algorithms and fragmented habits. Soundroom emerges in this context proposing a change of perspective: treating music not only as content to be consumed, but as culture to be reflected upon, shared, and debated.`,
-  `The main friction lies in the contrast between frequency and depth. Although music is a constant part of daily life, meaningful engagement — especially with full albums and independent artists — has been weakening. Listening becomes passive, guided by automatic recommendations, while critical analysis is restricted to a few. This limits discovery and impoverishes the user's relationship with music.`,
-  `The goal of the project was to deepen this relationship, encouraging more conscious and participatory listening. The proposal is not to compete with platforms like Spotify, but to complement the existing ecosystem with a layer that values expression, exchange, and discovery guided by people.`,
-  `The key insight was understanding that the problem isn't a lack of access to music, but a lack of spaces that encourage reflection and dialogue. When the user stops being just a consumer and starts expressing themselves about what they hear, the experience becomes richer, more memorable, and more meaningful. From there, the solution took shape as a social platform dedicated to the musical experience, where users can record their listening sessions, write entries, create playlists, follow friends, and discover new artists within the community.`,
-  `As a result, the project culturally deepens an already recurring habit, encouraging the listening of albums as complete works and expanding the visibility of independent artists. By reducing dependence on algorithmic trends, Soundroom repositions music as an active experience — something that is not only listened to, but interpreted, discussed, and preserved.`,
-]
 
 const projects: Record<ProjectId, {
   title: string
@@ -199,9 +167,9 @@ const projects: Record<ProjectId, {
   shortText?: boolean
 }> = {
   decolar: {
-    title: "Decolar",
-    subtitle: "Design study",
-    paragraphs: decolarText,
+    title: t.projects.decolar.title,
+    subtitle: t.projects.decolar.subtitle,
+    paragraphs: t.projects.decolar.paragraphs,
     images: [
       imgDec1,
       imgDec2,
@@ -216,9 +184,9 @@ const projects: Record<ProjectId, {
     ],
   },
   metro: {
-    title: "São Paulo Metro",
-    subtitle: "Design Study",
-    paragraphs: metroText,
+    title: t.projects.metro.title,
+    subtitle: t.projects.metro.subtitle,
+    paragraphs: t.projects.metro.paragraphs,
     note: metroNote,
     images: [imgMt1, imgMt2, imgMt3, imgMt4, imgMt5, imgMt6, imgMt7, imgMt8, imgMt9],
     // 02 · ticket and 07 · map: enlarged phones bleeding off the bottom
@@ -240,15 +208,15 @@ const projects: Record<ProjectId, {
     },
   },
   playstation: {
-    title: "Playstation",
-    subtitle: "Design study",
-    paragraphs: psText,
+    title: t.projects.playstation.title,
+    subtitle: t.projects.playstation.subtitle,
+    paragraphs: t.projects.playstation.paragraphs,
     images: [imgPS1, imgPS2, imgPS3, imgPS4, imgPS5, imgPS6],
   },
   soundroom: {
-    title: "Soundroom",
-    subtitle: "University Project",
-    paragraphs: soundroomText,
+    title: t.projects.soundroom.title,
+    subtitle: t.projects.soundroom.subtitle,
+    paragraphs: t.projects.soundroom.paragraphs,
     images: [imgSnd1, imgSnd2, imgSnd3, imgSnd4, imgSnd5, imgSnd6],
   },
 }
@@ -475,32 +443,10 @@ function MockupVideo({
 }
 
 // ── Home page ─────────────────────────────────────────────────────────────────
-type HeroWord = {
-  text: string
-  tone: "dark" | "gray"
-  href?: string
-  after?: string
-  // desktop only: start a new line before this word
-  breakBefore?: boolean
-}
-
 // Words (not lines) are the animated unit: after fonts load we measure which
 // visual line each word landed on and stagger by line. "Work & Co" is a single
 // unbreakable unit and carries its trailing comma outside the link.
-const heroWords: HeroWord[] = [
-  { text: "Hi!", tone: "dark" },
-  { text: "I'm", tone: "dark" },
-  { text: "Gabriel", tone: "dark" },
-  { text: "Braga,", tone: "dark" },
-  { text: "a", tone: "gray" },
-  { text: "designer", tone: "gray" },
-  { text: "at", tone: "gray" },
-  { text: "Work & Co", tone: "gray", href: "https://www.work.co/", after: "," },
-  { text: "based", tone: "gray", breakBefore: true },
-  { text: "in", tone: "gray" },
-  { text: "São", tone: "gray" },
-  { text: "Paulo.", tone: "gray" },
-]
+const heroWords: HeroWord[] = t.hero
 
 const footerLinks = [
   { label: "Linkedin", href: "https://www.linkedin.com/in/gabriel-bragaa/" },
@@ -814,7 +760,7 @@ function HomePage({
                     // srcset before src, or some browsers start fetching the original
                     {...responsive(item.img)}
                     src={item.img}
-                    alt={`${projects[item.project].title} — ${projects[item.project].subtitle} by Gabriel Braga`}
+                    alt={t.alt(projects[item.project].title, projects[item.project].subtitle)}
                     loading={i === 0 ? "eager" : "lazy"}
                     decoding="async"
                     fetchPriority={i === idx || i === 0 ? "high" : "low"}
@@ -841,12 +787,12 @@ function HomePage({
       {/* Image counter: one 6px dot per home image, 12px apart, vertically
           centred, 32px to the left of the frame. */}
       <div className="home-chrome hidden lg:block lg:absolute lg:top-1/2 lg:-translate-y-1/2 lg:right-[calc(64px_+_var(--home-img-w))] lg:w-1.5">
-        <div className="dots flex flex-col gap-[12px]" aria-label="Projetos">
+        <div className="dots flex flex-col gap-[12px]" aria-label={t.home.projects}>
           {carouselItems.map((item, i) => (
             <button
               key={i}
               type="button"
-              aria-label={`${projects[item.project].title} ${i + 1} de ${carouselItems.length}`}
+              aria-label={t.home.slide(projects[item.project].title, i + 1, carouselItems.length)}
               aria-current={i === idx ? "true" : undefined}
               className="dot"
               style={
@@ -871,7 +817,7 @@ function HomePage({
           <button
             key={i}
             type="button"
-            aria-label={`Open ${projects[item.project].title}`}
+            aria-label={t.home.open(projects[item.project].title)}
             data-pointer="invert"
             className="relative block aspect-[4/3] w-full overflow-hidden rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-hover)]"
             style={{
@@ -884,7 +830,7 @@ function HomePage({
               // srcset before src, or some browsers start fetching the original
               {...responsive(item.img)}
               src={item.img}
-              alt={`${projects[item.project].title} — ${projects[item.project].subtitle} by Gabriel Braga`}
+              alt={t.alt(projects[item.project].title, projects[item.project].subtitle)}
               loading={i < 2 ? "eager" : "lazy"}
               decoding="async"
               className={`absolute inset-0 h-full w-full pointer-events-none select-none ${
@@ -903,7 +849,7 @@ function HomePage({
       </div>
 
       <nav
-        aria-label="Profiles"
+        aria-label={t.home.profiles}
         className="footer home-chrome type-footer safe-mx mx-4 mt-12 border-t border-separator pt-[13px] pb-[calc(32px+env(safe-area-inset-bottom))] text-label [--u-bottom:12px] lg:absolute lg:bottom-[32px] lg:left-[32px] lg:m-0 lg:border-0 lg:p-0 lg:[--u-bottom:2px]"
       >
         {/* Mobile: 4 links in one row; 24px line + 10px padding top/bottom = 44px touch target (the underline offset above compensates). */}
@@ -917,7 +863,7 @@ function HomePage({
               onOpenAbout()
             }}
           >
-            About
+            {t.home.about}
           </a>
           {footerLinks.map((l, i) => (
             <a
@@ -937,7 +883,7 @@ function HomePage({
       </nav>
 
       {/* the gallery opens projects with buttons; these are the same five as real links */}
-      <nav className="sr-only" aria-label="Case studies">
+      <nav className="sr-only" aria-label={t.home.caseStudies}>
         {(Object.keys(projects) as ProjectId[]).map((id) => (
           <a
             key={id}
@@ -1078,7 +1024,7 @@ function ProjectPage({
                 // srcset before src, or some browsers start fetching the original
                 {...responsive(img)}
                 src={img}
-                alt={`${project.title} — ${project.subtitle} by Gabriel Braga, image ${i + 1} of ${project.images.length}`}
+                alt={t.alt(project.title, project.subtitle) + t.altOf(i + 1, project.images.length)}
                 loading={i === 0 ? "eager" : "lazy"}
                 decoding="async"
                 className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
@@ -1169,7 +1115,7 @@ function ProjectPage({
                   // srcset before src, or some browsers start fetching the original
                   {...responsive(img)}
                   src={img}
-                  alt={`${project.title} — ${project.subtitle} by Gabriel Braga, image ${i + 1} of ${project.images.length}`}
+                  alt={t.alt(project.title, project.subtitle) + t.altOf(i + 1, project.images.length)}
                   data-project-media={i}
                   loading={i === 0 ? "eager" : "lazy"}
                   decoding="async"
@@ -1394,11 +1340,12 @@ export default function App() {
   }, [overlay])
 
   useEffect(() => {
+    const text = t.seo
     const page = overlay
-      ? seo.routes[overlay]
+      ? (text?.routes[overlay] ?? seo.routes[overlay])
       : aboutView
-        ? seo.pages[aboutView]
-        : seo.home
+        ? (text?.pages[aboutView] ?? seo.pages[aboutView])
+        : (text?.home ?? seo.home)
     const url =
       seo.siteUrl +
       (overlay ? seo.routes[overlay].path : aboutView ? seo.pages[aboutView].path : "/")

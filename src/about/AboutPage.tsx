@@ -2,10 +2,10 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useR
 import type { CSSProperties, ReactNode } from "react"
 import Carousel3D from "./Carousel3D"
 import { aboutParagraphs, categoryLabel, favorites } from "./data"
+import { t } from "../i18n"
 import type { Category } from "./data"
 import { useTrack } from "./useTrack"
 import { setSfxMuted, swoosh, unlockSfx } from "./games/sfx"
-import seo from "../seo.json"
 import "./about.css"
 
 // The WebGL stage (and three.js with it) only loads on a Favorites page.
@@ -156,26 +156,26 @@ export default function AboutPage({
         <div className="about-col" data-col="1" style={{ "--i": 0 } as CSSProperties}>
           <p className="about-title">Gabriel Braga</p>
           <p>Designer</p>
-          <p>São Paulo, Brazil</p>
+          <p>{t.about.location}</p>
         </div>
         <div ref={col2Ref} className="about-col" data-col="2" style={{ "--i": 1 } as CSSProperties}>
-          <p className="about-title">Experience</p>
+          <p className="about-title">{t.about.experience}</p>
           <p>
             <Ext href={links.workco}>Work &amp; Co</Ext> — Designer, 2026
           </p>
           <p>
-            <Ext href={links.cherey}>Cherey</Ext> — Internship, 2024–2026
+            <Ext href={links.cherey}>Cherey</Ext> — {t.about.internship}, 2024–2026
           </p>
         </div>
         <div className="about-col" data-col="3" style={{ "--i": 2 } as CSSProperties}>
-          <p className="about-title">Education</p>
+          <p className="about-title">{t.about.education}</p>
           <p>
-            <Ext href={links.anhembi}>Digital Design — Anhembi Morumbi</Ext>, 2023–2026
+            <Ext href={links.anhembi}>{t.about.course}</Ext>, 2023–2026
           </p>
         </div>
         <div ref={col4Ref} className="about-col" data-col="4" style={{ "--i": 3 } as CSSProperties}>
           {/* a heading, not a link: only Albums, Books and Games react */}
-          <p className="about-title">Favorites</p>
+          <p className="about-title">{t.about.favorites}</p>
           {categories.map((c) => (
             <p key={c}>
               <button
@@ -192,17 +192,14 @@ export default function AboutPage({
         <button
           type="button"
           className="about-close"
-          aria-label={view === "about" ? "Close About" : "Back to About"}
+          aria-label={view === "about" ? t.about.close : t.about.back}
           onClick={() => (view === "about" ? onClose() : onNavigate("about"))}
         />
       </header>
 
       <div className="about-view" data-leaving={leaving}>
         {shown === "about" ? (
-          <>
-            <AboutBody />
-            <Elsewhere />
-          </>
+          <AboutBody />
         ) : (
           <FavoritesScene key={shown} kind={shown} anchor={anchor} reducedMotion={reducedMotion} />
         )}
@@ -263,8 +260,9 @@ function AboutBody() {
                 </span>
               )
             }
-            // keep leading/trailing spaces so words and links stay apart
-            const parts = seg.split(/(\s+)/)
+            // keep leading/trailing spaces so words and links stay apart; a
+            // no-break space (French "bon ?") holds its word together
+            const parts = seg.split(/([ \t\r\n]+)/)
             return (
               <Fragment key={si}>
                 {parts.map((p, k) => {
@@ -283,27 +281,6 @@ function AboutBody() {
         </p>
       ))}
     </div>
-  )
-}
-
-// ── Elsewhere ───────────────────────────────────────────────────────────────
-// The other places the work lives, as plain links (one list, from seo.json,
-// the same one the structured data's sameAs is built from). Set like a
-// header column, on the Experience column, after the text.
-function Elsewhere() {
-  return (
-    <nav className="about-elsewhere about-type" aria-label="Elsewhere">
-      <p className="about-title">Elsewhere</p>
-      <ul>
-        {seo.person.profiles.map((p) => (
-          <li key={p.url}>
-            <a className="about-link" href={p.url} target="_blank" rel="me noreferrer">
-              {p.label}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
   )
 }
 
@@ -402,7 +379,7 @@ function FavoritesScene({
 
         {track && (
           <div className="about-sound">
-            <button type="button" onClick={toggle} aria-pressed={!muted} aria-label={muted ? "Turn sound on" : "Turn sound off"}>
+            <button type="button" onClick={toggle} aria-pressed={!muted} aria-label={muted ? t.about.soundOn : t.about.soundOff}>
               <span className="eq" data-on={playing} aria-hidden="true">
                 <i />
                 <i />
