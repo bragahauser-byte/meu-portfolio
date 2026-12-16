@@ -10,9 +10,9 @@
   pointer-events: all;
   cursor: progress;
   font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 24px;
-  letter-spacing: 0.02em;
+  font-size: 14px;
+  line-height: 21px;
+  letter-spacing: 0;
   color: var(--c-label);
 }
 .intro-panel {
@@ -55,10 +55,11 @@
   top: 50%;
   margin: 0;
   transform: translateY(-50%);
-  letter-spacing: 0;
-  font-size: 40px;
-  line-height: 56px;
-  color: #333;
+  letter-spacing: -0.02em;
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+  color: var(--c-label);
 }
 .intro-word {
   display: inline-block;
@@ -86,12 +87,12 @@
 @keyframes intro-curtain { to { transform: translateY(-100%); } }
 
 @media (max-width: 1023px) {
-  .intro { font-size: 14px; line-height: 20px; }
+  .intro { font-size: 12px; line-height: 18px; letter-spacing: 0.01em; }
   .intro-tl, .intro-bl { left: 16px; }
   .intro-tl, .intro-tr { top: calc(16px + env(safe-area-inset-top)); }
   .intro-tr { right: 16px; }
   .intro-bl { bottom: calc(16px + env(safe-area-inset-bottom)); }
-  .intro-phrase { left: 16px; right: 16px; font-size: 40px; line-height: 48px; }
+  .intro-phrase { left: 16px; right: 16px; font-size: 32px; line-height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

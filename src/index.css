@@ -1,10 +1,18 @@
 @import 'tailwindcss';
 
-/* PP Neue Montreal Book — a única família do site. */
+/* PP Neue Montreal — a única família do site: Book (400) para texto,
+   Medium (500) só para os títulos de 32px. */
 @font-face {
   font-family: 'PP Neue Montreal';
   src: url('./assets/fonts/ppneuemontreal-book.otf') format('opentype');
   font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'PP Neue Montreal';
+  src: url('./assets/fonts/ppneuemontreal-medium.otf') format('opentype');
+  font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
@@ -13,10 +21,10 @@
   --font-sans: 'PP Neue Montreal', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   /* Tokens de cor como classes Tailwind (text-label, text-secondary, bg-fill…).
      Mesmos valores do :root abaixo. */
-  --color-label: #1D1D1F;
-  --color-body: #424245;
-  --color-secondary: #6E6E73;
-  --color-tertiary: #86868B;
+  --color-label: #202124;
+  --color-body: #34383D;
+  --color-secondary: #555B63;
+  --color-tertiary: #656B72;
   --color-separator: #D2D2D7;
   --color-fill: #F5F5F7;
   --color-media: #1D1D1F;
@@ -51,10 +59,10 @@ html, body, #root {
   --dy-footer: 8px;
 
   /* ── Cor (sistema Apple) ── 3 tons principais + 2 de apoio + 1 destaque */
-  --c-label:      #1D1D1F; /* preto Apple — títulos, nome no hero, links do rodapé */
-  --c-body:       #424245; /* parágrafos longos (corpo dos cases) */
-  --c-secondary:  #6E6E73; /* cinza Apple — subtítulos, parte cinza do hero (5.1:1 no branco) */
-  --c-tertiary:   #86868B; /* só elementos pequenos/não-texto: ponto ativo do contador, ícones */
+  --c-label:      #202124; /* primary — títulos, nome no hero, links do rodapé (15.1:1) */
+  --c-body:       #34383D; /* body — parágrafos longos, corpo dos cases (11.1:1) */
+  --c-secondary:  #555B63; /* secondary — navegação, subtítulos, parte cinza do hero (6.5:1) */
+  --c-tertiary:   #656B72; /* muted — legendas, metadados, ponto ativo do contador (5.1:1) */
   --c-separator:  #D2D2D7; /* linhas, bordas, pontos inativos */
   --c-fill:       #F5F5F7; /* branco Apple — fundos de bloco/placeholder de imagem clara */
   --c-bg:         #FFFFFF; /* fundo da página */
@@ -182,21 +190,20 @@ html, body, #root {
 }
 
 /* ── Escala tipográfica ───────────────────────────────────────────────────────
-   Uma família (PP Neue Montreal) e quatro tamanhos para o site inteiro:
-     16/24  cabeçalhos, títulos, rodapé, créditos (+0.02em)
-     14/20  apoio
-     12/16  legendas
-     40/56  texto grande da About
-   O corpo dos cases segue 16/28 para leitura longa. */
-.type-16 { font-size: 16px; line-height: 24px; letter-spacing: 0.02em; }
-.type-14 { font-size: 14px; line-height: 20px; letter-spacing: 0.02em; }
-.type-12 { font-size: 12px; line-height: 16px; letter-spacing: 0.02em; }
-.type-40 { font-size: 40px; line-height: 56px; letter-spacing: 0; }
+   Uma família (PP Neue Montreal) e três tamanhos para o site inteiro:
+     32/38  Medium 500, -0.02em — títulos e chamadas (40 de entrelinha
+            quando quebra em mais de uma linha: o texto grande da About, a intro)
+     14/21  Book 400, 0 — textos de apoio, navegação, cabeçalhos, rodapé, corpo
+     12/18  Book 400, +0.01em — legendas e metadados (+0.06em em caixa alta)
+   Cores: primary #202124, body #34383D, secondary #555B63, muted #656B72. */
+.type-32 { font-size: 32px; line-height: 38px; letter-spacing: -0.02em; font-weight: 500; }
+.type-14 { font-size: 14px; line-height: 21px; letter-spacing: 0; }
+.type-12 { font-size: 12px; line-height: 18px; letter-spacing: 0.01em; }
 
-.type-hero   { font-size: 16px; line-height: 24px; letter-spacing: 0.02em; }
-.type-title  { font-size: 16px; line-height: 24px; letter-spacing: 0.02em; }
-.type-body   { font-size: 16px; line-height: 28px; letter-spacing: 0.01em; }
-.type-footer { font-size: 16px; line-height: 24px; letter-spacing: 0.02em; }
+.type-hero   { font-size: 14px; line-height: 21px; letter-spacing: 0; }
+.type-title  { font-size: 14px; line-height: 21px; letter-spacing: 0; }
+.type-body   { font-size: 14px; line-height: 21px; letter-spacing: 0; }
+.type-footer { font-size: 14px; line-height: 21px; letter-spacing: 0; }
 
 /* ── Contador de imagens da home ──────────────────────────────────────────────
    Cada botão tem 18×18px de área de clique (padding 6px, compensado com

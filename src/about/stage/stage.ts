@@ -1281,7 +1281,14 @@ export function createObjectStage(opts: StageOptions): ObjectStage {
       tl.z += (on * 10 - tl.z) * kIn
     }
     s.float.position.z = s.tilt.z
-    s.spin.rotation.set(s.rx + P.pose.rx * o + s.tilt.x, s.ry + sway + P.pose.ry * o + s.tilt.y, 0)
+    // The half turn (studied on atmos.earth/volumes): whatever waits on the
+    // right shows its back, and on its way to the front it turns about its
+    // own vertical axis, spine first, until the cover faces the viewer.
+    // What leaves to the left keeps its cover on. A function of k alone, so
+    // the turn rides the slide's own easing and a drag scrubs it.
+    const fk = Math.min(1, Math.max(0, k))
+    const flip = reducedMotion ? 0 : Math.PI * fk * fk * (3 - 2 * fk)
+    s.spin.rotation.set(s.rx + P.pose.rx * o + s.tilt.x, s.ry + sway + P.pose.ry * o + s.tilt.y + flip, 0)
     // shadow
     const spec = s.built?.rig.spec
     const hgt = spec?.h ?? H_REF
