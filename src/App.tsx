@@ -55,7 +55,6 @@ import imgMf6 from "@/imports/Mindflow/06.webp"
 import imgMf7 from "@/imports/Mindflow/07.webp"
 import imgMf8 from "@/imports/Mindflow/08.webp"
 import imgMf9 from "@/imports/Mindflow/09.webp"
-import imgMf10 from "@/imports/Mindflow/10.webp"
 
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
 import imgMtC1 from "@/imports/Metro/card-1.webp"
@@ -114,7 +113,7 @@ const metroVideo = {
 }
 
 // Mindflow: the slide demos cover the whole 1834×1606 slide; the task demo
-// sits on the phone screen (550×1193 at 642,207 on its slide, 48 px corners)
+// sits on the phone screen (393×852 at 720.5,377 on its slide, as Metro's)
 const mindflowSlide = (demo: MindflowKind): ScreenVideo => ({
   demo,
   frame: 1834 / 1606,
@@ -258,15 +257,15 @@ const projects: Record<ProjectId, {
     paragraphs: t.projects.mindflow.paragraphs,
     note: mindflowNote,
     // Home → navbar → Mood Meter → adapted Homes → new task → complete a task
-    // → history → icons → settings → closing
-    images: [imgMf1, imgMf2, imgMf3, imgMf4, imgMf5, imgMf6, imgMf7, imgMf8, imgMf9, imgMf10],
+    // → history → icons → settings
+    images: [imgMf1, imgMf2, imgMf3, imgMf4, imgMf5, imgMf6, imgMf7, imgMf8, imgMf9],
     videos: {
       1: mindflowSlide("mf-nav"),
       2: mindflowSlide("mf-mood"),
       5: {
         demo: "mf-task",
         frame: 1834 / 1606,
-        rect: [(642 / 1834) * 100, (207 / 1606) * 100, (550.2 / 1834) * 100, (1192.8 / 1606) * 100],
+        rect: [(720.5 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
         crop: [0, 0, 393, 852],
         size: [393, 852],
         radius: 48 / 393,

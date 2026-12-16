@@ -7,9 +7,11 @@
 //              quadrants; its glow, the line under the title and the slide's
 //              Gemini-style fade follow the emotion.
 //   mf-task  — Home → scroll → open a task → check its four steps →
-//              Concluir tarefa → confetti → Ir para a Home.
-//   mf-icons — one icon of the grid at a time grows and lights up in the
-//              Gemini spark gradient (a dark band across the middle).
+//              Concluir tarefa → confetti → Ir para a Home, where "Feitas"
+//              now counts one more.
+//   mf-icons — one icon of the grid at a time grows and lights up like a
+//              Gemini spark: bright from the top down to the middle, then
+//              dim below it.
 // Slide demos cover the whole 1834×1606 slide; the task demo sits inside the
 // phone screen (393×852) of its slide.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
@@ -30,6 +32,7 @@ import imgTask1 from "@/imports/Mindflow/demo/task-1.webp"
 import imgTask2 from "@/imports/Mindflow/demo/task-2.webp"
 import imgTask3 from "@/imports/Mindflow/demo/task-3.webp" // without its confetti
 import imgConfete from "@/imports/Mindflow/demo/confete.webp"
+import imgTabsDone from "@/imports/Mindflow/demo/tabs-done.webp" // "Novas · 6  Feitas · 2", y 300–342 of the Home
 
 export type MindflowKind = "mf-nav" | "mf-mood" | "mf-task" | "mf-icons"
 
@@ -163,7 +166,8 @@ type Demo = { loop: number; rest: number; nodes: N[]; bg?: string; round?: boole
 
 // ── nav: the check-in ring turns ─────────────────────────────────────────────
 // Over the slide image: the ring is 156.1 px at 848.9,724.7 with an 8.16 px
-// stroke inside; the same four colours, as a conic gradient that rotates.
+// stroke inside; the Mood Meter's colours (red-magenta, purple, blue, aqua,
+// green) as a conic gradient that rotates.
 const nav: Demo = (() => {
   const L = 6000
   const stroke = (8.16 / 78.05) * 100
@@ -176,7 +180,7 @@ const nav: Demo = (() => {
         style: {
           ...slide(848.9, 724.7, 156.1, 156.1),
           borderRadius: "9999px",
-          background: "conic-gradient(from 225deg, #2F5BFF, #3CC45A, #FFC83D, #FF3B2F, #2F5BFF)",
+          background: "conic-gradient(from 225deg, #FF3D6E, #7A3CFF, #2F5BFF, #12A7B6, #3CC45A, #12A7B6 80%, #7A3CFF 92%, #FF3D6E)",
           WebkitMaskImage: ring,
           maskImage: ring,
         },
@@ -287,7 +291,7 @@ const mood: Demo = (() => {
 
   return {
     loop: L,
-    rest: 11000,
+    rest: 0, // the handle at the centre, as the screen opens
     bg: "#131313",
     nodes: [
       // the slide's fade turns to the colour of the emotion
@@ -312,7 +316,7 @@ const mood: Demo = (() => {
 
 // ── task: complete a task ────────────────────────────────────────────────────
 const task: Demo = (() => {
-  const L = 14000
+  const L = 15000
   const HH = 1271 // the whole Home
   const S = 419 // scrolled to the bottom: "Responder os e-mails parados" in view
   const DRAG0 = 1500
@@ -327,6 +331,7 @@ const task: Demo = (() => {
   const BACKTAP = 11000 // Ir para a Home
   const OUT3 = BACKTAP + 150
   const HOME = BACKTAP + 250
+  const LOOP = L - 650 // fades to black and back, so the counts can reset
 
   const homeF = (d: number, u: number): F[] => [
     f(0, 1, 0, 1, undefined, u),
@@ -364,6 +369,12 @@ const task: Demo = (() => {
       frames: homeF(160, 162),
     },
     { style: screen(0, 708, W, 140), img: imgNav, frames: homeF(160, 140) },
+    // back Home, the finished task counts as done
+    {
+      style: screen(0, 300, W, 42),
+      img: imgTabsDone,
+      frames: [f(0, 0, 6, 1, undefined, 42), f(HOME, 0, 6, 1, OUT, 42), f(HOME + 800, 1, 0, 1, undefined, 42), f(L, 1, 0, 1, undefined, 42)],
+    },
     // Tarefa — 01 Passos
     { style: band(0, 183), img: imgTask1, frames: [...opened(S1, 0), ...cleared(CLEAR)] },
     { style: band(183, 690), img: imgTask1, frames: [...opened(S1, 80), ...cleared(CLEAR)] },
@@ -398,13 +409,14 @@ const task: Demo = (() => {
     {
       style: screen(-8, -157, 401, 470),
       img: imgConfete,
+      // a quick burst: in, falling, gone in a little over a second
       frames: [
-        at(0, { opacity: 0, transform: "translateY(-14%)" }),
-        at(T3, { opacity: 0, transform: "translateY(-14%)" }, "cubic-bezier(0.25, 0.4, 0.45, 1)"),
-        at(T3 + 250, { opacity: 1, transform: "translateY(-10%)" }),
-        at(T3 + 2300, { opacity: 1, transform: "translateY(8%)" }, FADE),
-        at(T3 + 2800, { opacity: 0, transform: "translateY(12%)" }),
-        at(L, { opacity: 0, transform: "translateY(12%)" }),
+        at(0, { opacity: 0, transform: "translateY(-16%) scale(0.96)" }),
+        at(T3 - 60, { opacity: 0, transform: "translateY(-16%) scale(0.96)" }, "cubic-bezier(0.2, 0.7, 0.3, 1)"),
+        at(T3 + 120, { opacity: 1, transform: "translateY(-9%) scale(1)" }, "cubic-bezier(0.35, 0.15, 0.65, 1)"),
+        at(T3 + 900, { opacity: 1, transform: "translateY(10%) scale(1)" }, "cubic-bezier(0.4, 0, 1, 1)"),
+        at(T3 + 1250, { opacity: 0, transform: "translateY(18%) scale(1)" }),
+        at(L, { opacity: 0, transform: "translateY(18%) scale(1)" }),
       ],
     },
   ]
@@ -441,15 +453,17 @@ const task: Demo = (() => {
       L,
     ),
   )
-  return { loop: L, rest: 0, nodes, bg: "#000", round: true }
+  // the loop closes through black, and opens on the Home again
+  nodes.push({ style: { ...fill, background: "#000" }, frames: [op(0, 1, FADE), op(450, 0), op(LOOP, 0, FADE), op(L - 120, 1), op(L, 1)] })
+  return { loop: L, rest: 600, nodes, bg: "#000", round: true }
 })()
 
 // ── icons: one at a time lights up ───────────────────────────────────────────
-// The spark gradient of the reference: light at the top, blue, a dark band
-// across the middle, then blue, lilac and white; every other one in magenta.
+// The spark of the reference: lilac at the top, brightest at the middle (blue,
+// or red-pink on every other one), and only a dim trace of it below.
 const SPARK = {
-  blue: [[0, "#EEE2FF"], [0.16, "#6FA6FF"], [0.32, "#2F7BFF"], [0.47, "#060B18"], [0.53, "#060B18"], [0.64, "#1F8BFF"], [0.8, "#BD99FE"], [1, "#FFFFFF"]],
-  magenta: [[0, "#FFE3EE"], [0.16, "#FF86AE"], [0.32, "#E8336A"], [0.47, "#1A0509"], [0.53, "#1A0509"], [0.64, "#FF4F72"], [0.8, "#C99BFF"], [1, "#FFFFFF"]],
+  blue: [[0, "#F4EAFF", 1], [0.2, "#CDB0FF", 1], [0.36, "#8FA6FF", 1], [0.49, "#2E8EFF", 1], [0.53, "#1F74E0", 0.42], [0.75, "#164E9C", 0.3], [1, "#0D2F63", 0.18]],
+  magenta: [[0, "#F1E4FF", 1], [0.2, "#D9A6F5", 1], [0.36, "#FF7A9C", 1], [0.49, "#FF4D6A", 1], [0.53, "#D63C50", 0.42], [0.75, "#962837", 0.3], [1, "#5A141E", 0.18]],
 } as const
 
 const icons: Demo = (() => {
@@ -480,8 +494,8 @@ const icons: Demo = (() => {
       2,
       <defs>
         <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="3" x2="0" y2="41">
-          {stops.map(([o, c]) => (
-            <stop key={o} offset={o} stopColor={c} />
+          {stops.map(([o, c, a]) => (
+            <stop key={o} offset={o} stopColor={c} stopOpacity={a} />
           ))}
         </linearGradient>
       </defs>,
