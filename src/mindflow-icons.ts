@@ -1,8 +1,8 @@
-// The Mindflow icon grid: icons of the Feather set used in the app's Figma
+// The Mindflow icon grid: the app's Home icon plus icons of the Feather set used in the app's Figma
 // file (Design System page, "Feather Icons" frame 430:1255), exported from it
 // as SVG — 24×24 boxes, stroked, round caps and joins. Grid order, six a row.
 export const ICONS: [name: string, paths: string[]][] = [
-  ["home", ["M3 9L12 2L21 9V20C21 20.5304 20.7893 21.0391 20.4142 21.4142C20.0391 21.7893 19.5304 22 19 22H5C4.46957 22 3.96086 21.7893 3.58579 21.4142C3.21071 21.0391 3 20.5304 3 20V9Z", "M9 22V12H15V22"]],
+  ["home", ["M3 10.5C3 10.209 3.0634 9.9216 3.1858 9.6577C3.3083 9.3938 3.4868 9.1598 3.709 8.972L10.709 2.973C11.07 2.6679 11.5274 2.5005 12 2.5005C12.4727 2.5005 12.9301 2.6679 13.291 2.973L20.291 8.972C20.5132 9.1598 20.6918 9.3938 20.8143 9.6577C20.9367 9.9216 21.0001 10.209 21 10.5V19.5C21 20.0304 20.7893 20.5391 20.4143 20.9142C20.0392 21.2893 19.5305 21.5 19 21.5H5C4.4696 21.5 3.9609 21.2893 3.5858 20.9142C3.2108 20.5391 3 20.0304 3 19.5V10.5Z"]], // the app's own Home icon (nav, node 565:5138), centred in the 24 box
   ["calendar", ["M5 4H19C20.1046 4 21 4.89543 21 6V20C21 21.1046 20.1046 22 19 22H5C3.89543 22 3 21.1046 3 20V6C3 4.89543 3.89543 4 5 4Z", "M3 10H21", "M16 2V6", "M8 2V6"]],
   ["plus", ["M12 5V19", "M5 12H19"]],
   ["clock", ["M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z", "M12 6V12L16 14"]],

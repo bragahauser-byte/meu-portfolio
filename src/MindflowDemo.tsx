@@ -17,20 +17,50 @@
 // screen (393×852) of its slide.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ICONS } from "./mindflow-icons"
-import imgMood from "@/imports/Mindflow/demo/mood-base.webp" // empty grid, no handle, no subtitle, button off
-import imgBtnOn from "@/imports/Mindflow/demo/btn-on.webp" // "Registrar emoção", on (345×64 at 24,748)
-import imgSubNeutro from "@/imports/Mindflow/demo/sub-neutro.webp"
-import imgSubIrritado from "@/imports/Mindflow/demo/sub-irritado.webp"
-import imgSubAnimado from "@/imports/Mindflow/demo/sub-animado.webp"
-import imgSubCalmo from "@/imports/Mindflow/demo/sub-calmo.webp"
-import imgSubTriste from "@/imports/Mindflow/demo/sub-triste.webp"
-import imgHome from "@/imports/Mindflow/demo/home.webp" // the whole 393×1271 Home, transparent: no background, no nav
+import imgMoodPt from "@/imports/Mindflow/demo/mood-base.webp" // empty grid, no handle, no subtitle, button off
+import imgBtnOnPt from "@/imports/Mindflow/demo/btn-on.webp" // "Registrar emoção", on (345×64 at 24,748)
+import imgSubNeutroPt from "@/imports/Mindflow/demo/sub-neutro.webp"
+import imgSubIrritadoPt from "@/imports/Mindflow/demo/sub-irritado.webp"
+import imgSubAnimadoPt from "@/imports/Mindflow/demo/sub-animado.webp"
+import imgSubCalmoPt from "@/imports/Mindflow/demo/sub-calmo.webp"
+import imgSubTristePt from "@/imports/Mindflow/demo/sub-triste.webp"
+import imgHomePt from "@/imports/Mindflow/demo/home.webp" // the whole 393×1271 Home, transparent: no background, no nav
 import imgHomeBg from "@/imports/Mindflow/demo/home-bg.webp" // its background (green, the calm check-in), fixed to the screen
 import imgNav from "@/imports/Mindflow/demo/nav.webp" // the floating nav, 393×140, transparent
-import imgTask1 from "@/imports/Mindflow/demo/task-1.webp"
-import imgTask2 from "@/imports/Mindflow/demo/task-2.webp"
-import imgTask3 from "@/imports/Mindflow/demo/task-3.webp" // without its confetti
-import imgTabsDone from "@/imports/Mindflow/demo/tabs-done.webp" // "Novas · 6  Feitas · 2", y 300–342 of the Home
+import imgTask1Pt from "@/imports/Mindflow/demo/task-1.webp"
+import imgTask2Pt from "@/imports/Mindflow/demo/task-2.webp"
+import imgTask3Pt from "@/imports/Mindflow/demo/task-3.webp" // without its confetti
+import imgTabsDonePt from "@/imports/Mindflow/demo/tabs-done.webp" // "Novas · 6  Feitas · 2", y 300–342 of the Home
+
+import imgMoodEn from "@/imports/Mindflow/en/demo/mood-base.webp"
+import imgBtnOnEn from "@/imports/Mindflow/en/demo/btn-on.webp"
+import imgSubNeutroEn from "@/imports/Mindflow/en/demo/sub-neutro.webp"
+import imgSubIrritadoEn from "@/imports/Mindflow/en/demo/sub-irritado.webp"
+import imgSubAnimadoEn from "@/imports/Mindflow/en/demo/sub-animado.webp"
+import imgSubCalmoEn from "@/imports/Mindflow/en/demo/sub-calmo.webp"
+import imgSubTristeEn from "@/imports/Mindflow/en/demo/sub-triste.webp"
+import imgHomeEn from "@/imports/Mindflow/en/demo/home.webp"
+import imgTask1En from "@/imports/Mindflow/en/demo/task-1.webp"
+import imgTask2En from "@/imports/Mindflow/en/demo/task-2.webp"
+import imgTask3En from "@/imports/Mindflow/en/demo/task-3.webp"
+import imgTabsDoneEn from "@/imports/Mindflow/en/demo/tabs-done.webp"
+import { locale } from "./i18n"
+
+// The app's screens speak the visitor's language: Portuguese for pt-BR, the
+// English version of the Figma file (page "portfolio (EN)") for everyone else.
+const PT = locale === "pt-BR"
+const imgMood = PT ? imgMoodPt : imgMoodEn
+const imgBtnOn = PT ? imgBtnOnPt : imgBtnOnEn
+const imgSubNeutro = PT ? imgSubNeutroPt : imgSubNeutroEn
+const imgSubIrritado = PT ? imgSubIrritadoPt : imgSubIrritadoEn
+const imgSubAnimado = PT ? imgSubAnimadoPt : imgSubAnimadoEn
+const imgSubCalmo = PT ? imgSubCalmoPt : imgSubCalmoEn
+const imgSubTriste = PT ? imgSubTristePt : imgSubTristeEn
+const imgHome = PT ? imgHomePt : imgHomeEn
+const imgTask1 = PT ? imgTask1Pt : imgTask1En
+const imgTask2 = PT ? imgTask2Pt : imgTask2En
+const imgTask3 = PT ? imgTask3Pt : imgTask3En
+const imgTabsDone = PT ? imgTabsDonePt : imgTabsDoneEn
 
 export type MindflowKind = "mf-nav" | "mf-mood" | "mf-task" | "mf-icons"
 

@@ -45,16 +45,29 @@ import MetroDemo, { type DemoKind } from "./MetroDemo"
 import MindflowDemo, { type MindflowKind } from "./MindflowDemo"
 
 // ── Mindflow detail ───────────────────────────────────────────────────────────
-import imgMf1 from "@/imports/Mindflow/01.webp"
+import imgMf1Pt from "@/imports/Mindflow/01.webp"
+import imgMf1En from "@/imports/Mindflow/en/01.webp"
 import imgMf2 from "@/imports/Mindflow/02.webp"
-import imgMf3 from "@/imports/Mindflow/03.webp"
-import imgMfC1 from "@/imports/Mindflow/card-1.webp"
-import imgMf4 from "@/imports/Mindflow/04.webp"
-import imgMf5 from "@/imports/Mindflow/05.webp"
-import imgMf6 from "@/imports/Mindflow/06.webp"
-import imgMf7 from "@/imports/Mindflow/07.webp"
+import imgMf3Pt from "@/imports/Mindflow/03.webp"
+import imgMf3En from "@/imports/Mindflow/en/03.webp"
+import imgMfC1Pt from "@/imports/Mindflow/card-1.webp"
+import imgMfC1En from "@/imports/Mindflow/en/card-1.webp"
+import imgMf4Pt from "@/imports/Mindflow/04.webp"
+import imgMf4En from "@/imports/Mindflow/en/04.webp"
+import imgMf5Pt from "@/imports/Mindflow/05.webp"
+import imgMf5En from "@/imports/Mindflow/en/05.webp"
+import imgMf6Pt from "@/imports/Mindflow/06.webp"
+import imgMf6En from "@/imports/Mindflow/en/06.webp"
+import imgMf7Pt from "@/imports/Mindflow/07.webp"
+import imgMf7En from "@/imports/Mindflow/en/07.webp"
 import imgMf8 from "@/imports/Mindflow/08.webp"
-import imgMf9 from "@/imports/Mindflow/09.webp"
+import imgMf9Pt from "@/imports/Mindflow/09.webp"
+import imgMf9En from "@/imports/Mindflow/en/09.webp"
+// the app's screens in the visitor's language: Portuguese for pt-BR, English otherwise
+const mfPT = locale === "pt-BR"
+const [imgMf1, imgMf3, imgMfC1, imgMf4, imgMf5, imgMf6, imgMf7, imgMf9] = mfPT
+  ? [imgMf1Pt, imgMf3Pt, imgMfC1Pt, imgMf4Pt, imgMf5Pt, imgMf6Pt, imgMf7Pt, imgMf9Pt]
+  : [imgMf1En, imgMf3En, imgMfC1En, imgMf4En, imgMf5En, imgMf6En, imgMf7En, imgMf9En]
 
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
 import imgMt1 from "@/imports/Metro/01.webp"
@@ -75,7 +88,7 @@ import imgSnd4 from "@/imports/Soundroom/04.webp"
 import imgSnd5 from "@/imports/Soundroom/05.webp"
 import imgSnd6 from "@/imports/Soundroom/06.webp"
 import { responsive } from "./responsive"
-import { t, type HeroWord } from "./i18n"
+import { t, locale, type HeroWord } from "./i18n"
 
 // ── Types & data ──────────────────────────────────────────────────────────────
 // Aviva is off the site for now (dec/2026): its images stay in src/imports/Aviva
