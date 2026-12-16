@@ -53,9 +53,6 @@ import imgMt5 from "@/imports/Metro/05.webp"
 import imgMt6 from "@/imports/Metro/06.webp"
 import imgMt7 from "@/imports/Metro/07.webp"
 import imgMt8 from "@/imports/Metro/08.webp"
-import imgMt9 from "@/imports/Metro/09.webp"
-import imgMt10 from "@/imports/Metro/10.webp"
-import imgMt11 from "@/imports/Metro/11.webp"
 
 // ── Soundroom detail ──────────────────────────────────────────────────────────
 import imgSnd1 from "@/imports/Soundroom/01.webp"
@@ -190,12 +187,11 @@ const projects: Record<ProjectId, {
     subtitle: t.projects.metro.subtitle,
     paragraphs: t.projects.metro.paragraphs,
     note: metroNote,
-    // Two acts, ticket and payment first, then the map, alternating scale and
-    // background (one phone, two, three, a component up close), as Paravela does.
-    images: [imgMt1, imgMt2, imgMt3, imgMt4, imgMt5, imgMt6, imgMt7, imgMt8, imgMt9, imgMt10, imgMt11],
-    // 02 · ticket and 08 · map: enlarged phones bleeding off the bottom;
-    // 05 · payment: bleeding off the top
-    positions: { 1: "top", 4: "bottom", 7: "top" },
+    // Two acts, ticket and top-up first, then the map, alternating scale and
+    // background (one phone, three, a component up close), as Paravela does.
+    images: [imgMt1, imgMt2, imgMt3, imgMt4, imgMt5, imgMt6, imgMt7, imgMt8],
+    // 02 · ticket and 05 · map: enlarged phones bleeding off the bottom
+    positions: { 1: "top", 4: "top" },
     videos: {
       // 01 · overview: the phone screen, 393×852 at 720,377 on the 1834×1606 slide
       0: {
@@ -203,8 +199,8 @@ const projects: Record<ProjectId, {
         frame: 1834 / 1606,
         rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
       },
-      // 07 · Home → map → Home, the phone at the same spot
-      6: {
+      // 04 · Home → map → Home, the phone at the same spot
+      3: {
         ...metroVideo,
         demo: "map",
         frame: 1834 / 1606,
