@@ -48,6 +48,7 @@ import MindflowDemo, { type MindflowKind } from "./MindflowDemo"
 import imgMf1 from "@/imports/Mindflow/01.webp"
 import imgMf2 from "@/imports/Mindflow/02.webp"
 import imgMf3 from "@/imports/Mindflow/03.webp"
+import imgMfC1 from "@/imports/Mindflow/card-1.webp"
 import imgMf4 from "@/imports/Mindflow/04.webp"
 import imgMf5 from "@/imports/Mindflow/05.webp"
 import imgMf6 from "@/imports/Mindflow/06.webp"
@@ -57,6 +58,7 @@ import imgMf9 from "@/imports/Mindflow/09.webp"
 
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
 import imgMt1 from "@/imports/Metro/01.webp"
+import imgMtC1 from "@/imports/Metro/card-1.webp"
 import imgMt2 from "@/imports/Metro/02.webp"
 import imgMt3 from "@/imports/Metro/03.webp"
 import imgMt4 from "@/imports/Metro/04.webp"
@@ -124,8 +126,22 @@ const mindflowSlide = (demo: MindflowKind): ScreenVideo => ({
 // these whole (object-contain, blending into bg) instead of cropping them.
 // Full-bleed photos have no bg and are always object-cover.
 // Order on the home: Decolar, Mindflow, São Paulo Metro, PlayStation, Soundroom.
-// Phone slides use their project's first slide (one 393×852 phone on the
-// 1834×1606 slide, the same size as Decolar's), with the walkthrough on it.
+// The two phone walkthroughs use their project's first slide (one 393×852
+// phone on the 1834×1606 slide) cropped around its centre, so the phone shows
+// a little larger (CARD_ZOOM) than on the project page.
+const CARD_ZOOM = 1.2
+const cardCrop = (() => {
+  const w = 1834 / CARD_ZOOM
+  const h = 1606 / CARD_ZOOM
+  return { x: (1834 - w) / 2, y: (1606 - h) / 2, w, h }
+})()
+// a box of the slide, in % of the cropped card
+const onCard = (x: number, y: number, w: number, h: number): [number, number, number, number] => [
+  ((x - cardCrop.x) / cardCrop.w) * 100,
+  ((y - cardCrop.y) / cardCrop.h) * 100,
+  (w / cardCrop.w) * 100,
+  (h / cardCrop.h) * 100,
+]
 const carouselItems: {
   img: string
   project: ProjectId
@@ -135,17 +151,19 @@ const carouselItems: {
   { img: imgC2, project: "decolar", bg: "#F4F5F0" },
   { img: imgC3, project: "decolar" },
   { img: imgC4, project: "decolar", bg: "#F4F5F0" },
-  { img: imgMf3, project: "mindflow", bg: "#131313", video: mindflowSlide("mf-mood") },
   {
-    img: imgMt1,
+    img: imgMfC1,
+    project: "mindflow",
+    bg: "#131313",
+    // the Mood Meter demo covers the whole slide
+    video: { ...mindflowSlide("mf-mood"), frame: cardCrop.w / cardCrop.h, rect: onCard(0, 0, 1834, 1606) },
+  },
+  {
+    img: imgMtC1,
     project: "metro",
     bg: "#EBEBEB",
     // the phone screen of the slide: 393×852 at 720,377 (of 1834×1606)
-    video: {
-      ...metroVideo,
-      frame: 1834 / 1606,
-      rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
-    },
+    video: { ...metroVideo, frame: cardCrop.w / cardCrop.h, rect: onCard(720, 377, 393, 852) },
   },
   { img: imgC0, project: "playstation", bg: "#0B0C10" },
   { img: imgC1, project: "playstation" },

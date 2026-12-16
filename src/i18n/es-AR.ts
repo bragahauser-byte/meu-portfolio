@@ -66,12 +66,14 @@ const esAR: Messages = {
     },
     mindflow: {
       title: "Mindflow",
-      subtitle: "Proyecto final de carrera",
+      subtitle: "Proyecto Final de Carrera",
       paragraphs: [
-        "Las tareas cotidianas están muy ligadas a cómo nos sentimos, pero la mayoría de las herramientas de productividad tratan la rutina como una lista fija de compromisos y pasan por alto el estado emocional de quien está detrás. La energía, la motivación y el bienestar emocional influyen en cómo encaramos hasta las actividades más simples.",
-        "Mindflow es una app de gestión de tareas que explora una forma más humana de organizar el día a día y suma el estado emocional de quien la usa al proceso de planificación. A través de un check-in emocional basado en el Mood Meter, cada persona identifica cómo se siente combinando dos dimensiones: energía y agrado.",
-        "A partir de la emoción elegida, la experiencia se adapta. La Home ajusta la cantidad y la complejidad de las tareas sugeridas y ofrece una manera más llevadera de encarar las responsabilidades del día según cómo se siente la persona en ese momento. En lugar de esperar el mismo nivel de productividad todos los días, Mindflow propone una relación más flexible entre las emociones y la organización personal.",
-        "El proyecto explora cómo la conciencia emocional puede integrarse en una experiencia digital concreta, para ayudar a las personas a construir rutinas más atentas a sus necesidades y a su vida cotidiana.",
+        "Proyecto de grado desarrollado en la Universidade Anhembi Morumbi, Brasil, y finalizado en diciembre de 2026.",
+        "Las tareas cotidianas están estrechamente relacionadas con cómo nos sentimos. Sin embargo, la mayoría de las herramientas de productividad trata las rutinas como compromisos fijos, dejando de lado el estado emocional de las personas que están detrás de ellas. La energía, la motivación y el bienestar emocional pueden influir en la manera en que encaramos incluso las actividades más simples.",
+        "Mindflow es una aplicación de gestión de tareas que propone una perspectiva más humana de la organización cotidiana, incorporando el estado emocional del usuario como parte del proceso de planificación. A través de un registro emocional basado en el Mood Meter, los usuarios pueden identificar cómo se sienten a partir de la combinación de dos dimensiones: energía y nivel de agrado.",
+        "A partir de la emoción seleccionada, la experiencia se adapta. La pantalla Home reorganiza las tareas provenientes de aplicaciones integradas, como Notion, Todoist y Slack, ajustando no solo la cantidad de actividades sugeridas, sino también la manera en que se presentan. En momentos de menor energía, las tareas más complejas pueden dividirse en pasos más pequeños, acompañados de indicaciones simples y prácticas que facilitan su realización. En cambio, cuando los usuarios tienen más energía y disposición, la interfaz puede presentar una mayor cantidad de actividades, teniendo en cuenta su disponibilidad en ese momento.",
+        "Además de las tareas sincronizadas con otras plataformas, Mindflow permite cargar actividades manualmente, contemplando también compromisos y responsabilidades que no están vinculados a otras aplicaciones. La experiencia incluye, además, vistas de historial y calendario que permiten hacer un seguimiento de las tareas realizadas, las actividades pendientes y los próximos compromisos desde distintas perspectivas: diaria, semanal y mensual.",
+        "En lugar de esperar el mismo nivel de productividad todos los días, Mindflow propone una relación más flexible entre las emociones y la organización personal. El proyecto explora cómo la conciencia emocional puede integrarse en una experiencia digital práctica, ayudando a las personas a construir rutinas más acordes con sus necesidades y experiencias cotidianas.",
       ],
       // the note under the text: before + the four names (", " and `and`) + after
       note: {
@@ -178,7 +180,7 @@ const esAR: Messages = {
           "Estudio de diseño de Gabriel Braga para PlayStation Connect: un launcher nativo para PC que lleva los juegos de PlayStation, la continuidad de la cuenta y una suscripción a quienes juegan en PC.",
       },
       mindflow: {
-        title: "Mindflow — Proyecto final de carrera | Gabriel Braga",
+        title: "Mindflow — Proyecto Final de Carrera | Gabriel Braga",
         description:
           "Mindflow, proyecto final de carrera de Gabriel Braga: una app de gestión de tareas con un check-in emocional basado en el Mood Meter que adapta la cantidad y la complejidad de las tareas del día a cómo te sentís.",
       },

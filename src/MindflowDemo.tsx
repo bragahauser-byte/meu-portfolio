@@ -17,18 +17,19 @@
 // screen (393×852) of its slide.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ICONS } from "./mindflow-icons"
-import imgMood from "@/imports/Mindflow/demo/mood-base.webp" // empty grid, no handle, no subtitle
+import imgMood from "@/imports/Mindflow/demo/mood-base.webp" // empty grid, no handle, no subtitle, button off
+import imgBtnOn from "@/imports/Mindflow/demo/btn-on.webp" // "Registrar emoção", on (345×64 at 24,748)
 import imgSubNeutro from "@/imports/Mindflow/demo/sub-neutro.webp"
 import imgSubIrritado from "@/imports/Mindflow/demo/sub-irritado.webp"
 import imgSubAnimado from "@/imports/Mindflow/demo/sub-animado.webp"
 import imgSubCalmo from "@/imports/Mindflow/demo/sub-calmo.webp"
 import imgSubTriste from "@/imports/Mindflow/demo/sub-triste.webp"
-import imgHome from "@/imports/Mindflow/demo/home.webp" // the whole 393×1271 Home, without its nav
+import imgHome from "@/imports/Mindflow/demo/home.webp" // the whole 393×1271 Home, transparent: no background, no nav
+import imgHomeBg from "@/imports/Mindflow/demo/home-bg.webp" // its background (green, the calm check-in), fixed to the screen
 import imgNav from "@/imports/Mindflow/demo/nav.webp" // the floating nav, 393×140, transparent
 import imgTask1 from "@/imports/Mindflow/demo/task-1.webp"
 import imgTask2 from "@/imports/Mindflow/demo/task-2.webp"
 import imgTask3 from "@/imports/Mindflow/demo/task-3.webp" // without its confetti
-import imgConfete from "@/imports/Mindflow/demo/confete.webp"
 import imgTabsDone from "@/imports/Mindflow/demo/tabs-done.webp" // "Novas · 6  Feitas · 2", y 300–342 of the Home
 
 export type MindflowKind = "mf-nav" | "mf-mood" | "mf-task" | "mf-icons"
@@ -161,56 +162,51 @@ function pointer(x: P[], y: P[], show: F[], gs: Gesture[], L: number): N {
 
 type Demo = { loop: number; rest: number; nodes: N[]; bg?: string; round?: boolean }
 
-// ── nav: the colours flow through the check-in ring ──────────────────────────
-// Over the slide image: the ring is 156.1 px at 848.9,724.7 with an 8.16 px
-// stroke inside. The ring itself stays still; what moves is the colour inside
-// it — the Mood Meter's red-magenta, purple, blue, aqua and green, as a long
-// diagonal band (there and back again, so it repeats seamlessly) sliding
-// through the ring.
-const nav: Demo = (() => {
-  const L = 6000
-  const stroke = (8.16 / 78.05) * 100
+// ── the check-in ring: the colours flow through it ───────────────────────────
+// The ring itself stays still; what moves is the colour inside it — the Mood
+// Meter's red-magenta, purple, blue, aqua and green, as a long diagonal band
+// (there and back again, so it repeats seamlessly) sliding through the ring.
+// `stroke` is the ring's width in % of its radius; `periods` per loop.
+const RING = ["#FF3D6E", "#7A3CFF", "#2F5BFF", "#12A7B6", "#3CC45A", "#12A7B6", "#2F5BFF", "#7A3CFF", "#FF3D6E"]
+function flowRing(box: CSSProperties, stroke: number, L: number, periods: number, frames?: F[]): N {
   const ring = `radial-gradient(farthest-side, transparent ${100 - stroke - 0.8}%, #000 ${100 - stroke}%)`
   const P = 48 // one period of the band, in % of the gradient line
-  const C = ["#FF3D6E", "#7A3CFF", "#2F5BFF", "#12A7B6", "#3CC45A", "#12A7B6", "#2F5BFF", "#7A3CFF", "#FF3D6E"]
-  const band = `repeating-linear-gradient(135deg, ${C.map((c, i) => `${c} ${(i * P) / 8}%`).join(", ")})`
+  const band = `repeating-linear-gradient(135deg, ${RING.map((c, i) => `${c} ${(i * P) / 8}%`).join(", ")})`
   return {
-    loop: L,
-    rest: 0,
-    nodes: [
+    style: { ...box, borderRadius: "9999px", overflow: "hidden", WebkitMaskImage: ring, maskImage: ring },
+    frames,
+    kids: [
       {
-        style: {
-          ...slide(848.9, 724.7, 156.1, 156.1),
-          borderRadius: "9999px",
-          overflow: "hidden",
-          WebkitMaskImage: ring,
-          maskImage: ring,
-        },
-        kids: [
-          {
-            // 3× the ring, so the band always covers it; moving it one period
-            // along the 135° line is P% of its own size on both axes
-            style: { position: "absolute", left: "-200%", top: "-200%", width: "300%", height: "300%", background: band },
-            frames: [at(0, { transform: "translate(0%, 0%)" }), at(L, { transform: `translate(${P}%, ${P}%)` })],
-          },
-        ],
+        // 3× the ring, so the band always covers it; one period along the 135°
+        // line is P% of its own size on both axes
+        style: { position: "absolute", left: "-200%", top: "-200%", width: "300%", height: "300%", background: band },
+        frames: [at(0, { transform: "translate(0%, 0%)" }), at(L, { transform: `translate(${P * periods}%, ${P * periods}%)` })],
       },
     ],
   }
-})()
+}
+
+// ── nav ──────────────────────────────────────────────────────────────────────
+// Over the slide image: the ring is 156.1 px at 848.9,724.7 with an 8.16 px
+// stroke inside; a full pass of the colours every 3 s.
+const nav: Demo = {
+  loop: 6000,
+  rest: 0,
+  nodes: [flowRing(slide(848.9, 724.7, 156.1, 156.1), (8.16 / 78.05) * 100, 6000, 2)],
+}
 
 // ── mood: the Mood Meter ─────────────────────────────────────────────────────
-// One phone, at the Home's place on the slide (393×852 at 720.5,377). Under
-// it a Gemini-style glow rises from the bottom edge: soft ellipses that keep
-// drifting and breathing, in the colours of the emotion being picked (a cool
-// blue, purple and aqua mix while nothing is picked).
+// One phone, at the Home's place on the slide (393×852 at 720.5,377). The
+// glow under the handle never sits still: its soft layers keep drifting and
+// breathing, Gemini-style, in the colours of the emotion. "Registrar emoção"
+// turns on as soon as the handle leaves the centre.
 type Mood = { sub: string; at: [number, number]; a: string; b: string }
 
 const mood: Demo = (() => {
   const L = 15000
   // the handle at rest: the crossing of the grid's two axes (grid 24–369 ×
-  // 249–594, gaps at x 193.7–199.3 and y 419–424)
-  const C: [number, number] = [196.5, 421.5]
+  // 305–650, gaps at x 194–199 and y 475–480)
+  const C: [number, number] = [196.5, 477.5]
   // the handle centres of the four check-in screens (Figma), with their
   // quadrant gradient (a → b)
   const IR: Mood = { sub: imgSubIrritado, at: [102, 376], a: "255,59,47", b: "255,61,154" }
@@ -259,6 +255,21 @@ const mood: Demo = (() => {
   )
 
   // the glow under the handle (the "Brilho do humor" layers of the file)
+  // each layer drifts and breathes on its own period, so the light keeps
+  // moving softly even while the handle is held still
+  const SINE = "cubic-bezier(0.45, 0, 0.55, 1)"
+  const swing = (vals: string[], period: number): F[] => {
+    const out: F[] = []
+    for (let t = 0, k = 0; t <= L; t += period / 2, k++) out.push(at(t, { transform: vals[k % vals.length] }, SINE))
+    return out
+  }
+  const drift = [
+    ["translate(0%, 0%) scale(1)", "translate(9%, -7%) scale(1.12)"],
+    ["translate(-6%, 4%) scale(1.06)", "translate(7%, -5%) scale(0.92)"],
+    ["translate(0%, 0%) scale(0.94)", "translate(-5%, 6%) scale(1.1)"],
+    ["translate(0%, 0%) scale(1)", "translate(0%, 0%) scale(1.25)"],
+  ]
+  const periods = [L / 2, L / 3, L / 5, L / 4]
   const glow = (m: Mood, i: number): N => ({
     style: fill,
     frames: on(...span(i), 120, 650),
@@ -269,7 +280,7 @@ const mood: Demo = (() => {
         [-32.5, -32.5, 65, 65, `rgb(${m.b})`, 0.85, 19],
         [-19, -18, 32, 32, "#fff", 0.35, 11],
       ] as const
-    ).map(([x, y, w, h, color, o, blur]) => ({
+    ).map(([x, y, w, h, color, o, blur], k) => ({
       style: {
         ...screen(x, y, w, h),
         borderRadius: "9999px",
@@ -277,6 +288,7 @@ const mood: Demo = (() => {
         opacity: o,
         filter: `blur(${U(blur / 2)})`,
       },
+      frames: swing(drift[k], periods[k]),
     })),
   })
   const halo = (m: Mood, i: number): N => ({
@@ -304,53 +316,6 @@ const mood: Demo = (() => {
     ),
   }
 
-  // the slide's glow: three soft ellipses below the bottom edge, each in a
-  // slot that drifts on its own (x on one period, y and size on another), and
-  // inside each slot one layer per state that crossfades with the emotion
-  const SINE = "cubic-bezier(0.45, 0, 0.55, 1)"
-  const swing = (vals: string[], period: number, prop: (v: string) => Record<string, string>): F[] => {
-    const out: F[] = []
-    for (let t = 0, k = 0; t <= L; t += period / 2, k++) out.push(at(t, prop(vals[k % vals.length]), SINE))
-    return out
-  }
-  // [x, y, w, h] on the slide, the colour (a or b) of each state, peak alpha,
-  // x swing, y swing, scale swing, and their periods
-  const blobs = [
-    { box: [-160, 1290, 1300, 640], pick: "a", alpha: 0.62, dx: ["0%", "9%"], dy: ["0%", "-7%"], ds: ["1", "1.1"], px: L, py: L / 2 },
-    { box: [700, 1320, 1300, 620], pick: "b", alpha: 0.58, dx: ["0%", "-10%"], dy: ["-4%", "4%"], ds: ["1.08", "0.96"], px: L, py: L / 3 },
-    { box: [440, 1440, 960, 420], pick: "c", alpha: 0.5, dx: ["-6%", "6%"], dy: ["2%", "-6%"], ds: ["1", "1.14"], px: L / 2, py: L },
-  ] as const
-  // the idle mix, then the four emotions; c is a lighter core between a and b
-  const states: { a: string; b: string; c: string; frames: F[] }[] = [
-    { a: "47,91,255", b: "122,60,255", c: "18,167,182", frames: idle(200, 900) },
-    ...seq.map((m, i) => ({ a: m.a, b: m.b, c: m.b, frames: on(...span(i), 200, 900) })),
-  ]
-  const aurora: N[] = blobs.map((bl) => ({
-    style: slide(bl.box[0], bl.box[1], bl.box[2], bl.box[3]),
-    frames: swing([...bl.dx], bl.px, (v) => ({ transform: `translateX(${v})` })),
-    kids: [
-      {
-        style: fill,
-        frames: swing(
-          bl.dy.map((y, k) => `${y}|${bl.ds[k]}`),
-          bl.py,
-          (v) => ({ transform: `translateY(${v.split("|")[0]}) scale(${v.split("|")[1]})` }),
-        ),
-        kids: states.map((s) => {
-          const c = s[bl.pick]
-          return {
-            style: {
-              ...fill,
-              borderRadius: "50%",
-              background: `radial-gradient(closest-side, rgba(${c},${bl.alpha}) 0%, rgba(${c},${bl.alpha * 0.55}) 42%, rgba(${c},${bl.alpha * 0.18}) 72%, rgba(${c},0) 100%)`,
-            },
-            frames: s.frames,
-          }
-        }),
-      },
-    ],
-  }))
-
   // the line under "Como você está?"
   const subOn = (i: number): F[] => on(span(i)[0], span(i)[1], 300, 380)
 
@@ -364,7 +329,6 @@ const mood: Demo = (() => {
     rest: 0, // the handle at the centre, as the screen opens
     bg: "#131313",
     nodes: [
-      ...aurora,
       {
         style: {
           ...slide(720.5, 377, W, H),
@@ -374,6 +338,12 @@ const mood: Demo = (() => {
         kids: [
           { style: fill, img: imgMood },
           { style: screen(24, 171, 345, 48), img: imgSubNeutro, frames: idle(300, 380) },
+          // the button turns on once an emotion is picked, off when back home
+          {
+            style: screen(24, 748, 345, 64),
+            img: imgBtnOn,
+            frames: [op(0, 0), op(D[0] + 350, 0, STD), op(D[0] + 650, 1), op(BACK + 250, 1, STD), op(BACK + 550, 0), op(L, 0)],
+          },
           ...seq.map((m, i): N => ({ style: screen(24, 171, 345, 48), img: m.sub, frames: subOn(i) })),
           { style: fill, frames: end(move, L), kids: [...seq.map(glow), ...seq.map(halo), handle] },
           pointer(px, py, [op(0, 0), op(500, 0, OUT), op(800, 1), op(LET + 750, 1, FADE), op(LET + 1100, 0)], [{ hover: 1250, press: 1480, release: LET, leave: LET + 260 }], L),
@@ -382,6 +352,63 @@ const mood: Demo = (() => {
     ],
   }
 })()
+
+// ── confetti ─────────────────────────────────────────────────────────────────
+// Pieces thrown up and out from one point, slowed by the air and pulled down
+// by gravity; each turns on itself and flips (a paper strip catching the
+// light), then fades as it falls. Positions are sampled from the physics so
+// the motion stays fluid; the same seed gives the same burst every loop.
+function confetti(t0: number, L: number): N[] {
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  const colors = ["#FF3D6E", "#FF3D9A", "#7A3CFF", "#2F5BFF", "#12A7B6", "#3CC45A", "#FFC83D", "#FF8A1F", "#FFFFFF"]
+  const COUNT = 46
+  const ox = 196.5
+  const oy = 235 // just under "Tarefa concluída"
+  const STEPS = 18
+  return Array.from({ length: COUNT }, (_, i): N => {
+    const round = i % 5 === 0
+    const w = round ? 8 : 6 + rnd() * 3
+    const h = round ? 8 : 10 + rnd() * 6
+    const angle = (-90 + (rnd() * 2 - 1) * 80) * (Math.PI / 180) // up and out
+    const speed = 380 + rnd() * 420 // px/s
+    const drag = 2.6 + rnd() * 1.2 // 1/s
+    const g = 1300 // px/s²
+    const life = 1300 + rnd() * 500 // ms
+    const delay = rnd() * 90
+    const spin = (rnd() < 0.5 ? -1 : 1) * (360 + rnd() * 540) // deg over its life
+    const flips = 2 + rnd() * 3
+    const sway = (rnd() * 2 - 1) * 24 // px of side to side
+    const vx = Math.cos(angle) * speed
+    const vy = Math.sin(angle) * speed
+    const frames: F[] = [at(0, { opacity: 0, transform: "translate(0%, 0%) rotate(0deg) scaleY(1)" })]
+    const start = t0 + delay
+    frames.push(at(start, { opacity: 0, transform: "translate(0%, 0%) rotate(0deg) scaleY(1)" }))
+    for (let k = 1; k <= STEPS; k++) {
+      const u = k / STEPS
+      const t = (life * u) / 1000
+      // velocity decays as e^(-drag t); gravity tends to a terminal speed
+      const decay = (1 - Math.exp(-drag * t)) / drag
+      const x = vx * decay + sway * Math.sin(u * Math.PI * flips)
+      const y = vy * decay + (g / drag) * (t - decay)
+      const o = k === 1 ? 1 : u < 0.62 ? 1 : Math.max(0, 1 - (u - 0.62) / 0.38)
+      frames.push(
+        at(start + life * u, {
+          opacity: o,
+          transform: `translate(${(x / w) * 100}%, ${(y / h) * 100}%) rotate(${spin * u}deg) scaleY(${Math.cos(u * Math.PI * 2 * flips).toFixed(3)})`,
+        }),
+      )
+    }
+    return {
+      style: {
+        ...screen(ox - w / 2, oy - h / 2, w, h),
+        background: colors[i % colors.length],
+        borderRadius: round ? "9999px" : "1px",
+      },
+      frames: end(frames, L),
+    }
+  })
+}
 
 // ── task: complete a task ────────────────────────────────────────────────────
 const task: Demo = (() => {
@@ -417,7 +444,9 @@ const task: Demo = (() => {
 
   const S1 = OPEN + 150
   const nodes: N[] = [
-    // Home, scrolled by the drag, in three bands that come back one by one
+    // the Home's background (the calm check-in's green) is fixed to the screen…
+    { style: fill, img: imgHomeBg, frames: homeF(0, H) },
+    // …and only the content scrolls over it, in three bands that come back one by one
     {
       style: fill,
       frames: [at(0, scrolled(0)), at(DRAG0, scrolled(0), SCROLL), at(DRAG1, scrolled(S)), at(OPEN + 400, scrolled(S)), at(OPEN + 400, scrolled(0)), at(L, scrolled(0))],
@@ -438,6 +467,9 @@ const task: Demo = (() => {
       frames: homeF(160, 162),
     },
     { style: screen(0, 708, W, 140), img: imgNav, frames: homeF(160, 140) },
+    // the colours keep flowing through the check-in ring of the nav (44 px at
+    // 177.3,754, 2.3 px stroke), a pass every 3 s
+    flowRing(screen(177.3, 754, 44, 44), (2.3 / 22) * 100, L, L / 3000, homeF(160, 44)),
     // back Home, the finished task counts as done
     {
       style: screen(0, 300, W, 42),
@@ -475,19 +507,9 @@ const task: Demo = (() => {
       img: imgTask3,
       frames: [...opened(T3, d), ...cleared(OUT3)],
     })),
-    {
-      style: screen(-8, -157, 401, 470),
-      img: imgConfete,
-      // a quick burst: in, falling, gone in a little over a second
-      frames: [
-        at(0, { opacity: 0, transform: "translateY(-16%) scale(0.96)" }),
-        at(T3 - 60, { opacity: 0, transform: "translateY(-16%) scale(0.96)" }, "cubic-bezier(0.2, 0.7, 0.3, 1)"),
-        at(T3 + 120, { opacity: 1, transform: "translateY(-9%) scale(1)" }, "cubic-bezier(0.35, 0.15, 0.65, 1)"),
-        at(T3 + 900, { opacity: 1, transform: "translateY(10%) scale(1)" }, "cubic-bezier(0.4, 0, 1, 1)"),
-        at(T3 + 1250, { opacity: 0, transform: "translateY(18%) scale(1)" }),
-        at(L, { opacity: 0, transform: "translateY(18%) scale(1)" }),
-      ],
-    },
+    // confetti, drawn here: a burst from under "Tarefa concluída" that opens
+    // out, flutters and falls away in about a second and a half
+    ...confetti(T3 + 120, L),
   ]
 
   // the pointer: drags the list up, opens the task, checks the steps,
@@ -540,11 +562,11 @@ const SPARK_GLOW = { blue: "rgba(160,150,255,0.45)", magenta: "rgba(255,140,190,
 
 const icons: Demo = (() => {
   const STEP = 1500
-  const order = ["checkc", "heart", "zap", "moon", "target", "smile", "calendar", "activity"]
+  const order = ["check-circle", "heart", "zap", "moon", "target", "smile", "calendar", "activity"]
   const L = order.length * STEP + 400
   const GROW = 104 / 44
   const svg = (paths: string[], stroke: string, width: number, defs?: ReactNode) => (
-    <svg width="100%" height="100%" viewBox="0 0 44 44" fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", overflow: "visible" }}>
+    <svg width="100%" height="100%" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", overflow: "visible" }}>
       {defs}
       {paths.map((d) => (
         <path key={d} d={d} />
@@ -566,7 +588,7 @@ const icons: Demo = (() => {
       `url(#${id})`,
       1.6,
       <defs>
-        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="3" x2="0" y2="41">
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22">
           {stops.map(([o, c, a]) => (
             <stop key={o} offset={o} stopColor={c} stopOpacity={a} />
           ))}
