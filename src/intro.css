@@ -1,6 +1,6 @@
 /* ── Intro ─────────────────────────────────────────────────────────────────────
    Pure white panel (#FFFFFF, the site's own white): the curtain lift reads
-   through the text alone, never as a grey flash. Site scale: corners 16/24 (+0.02em), phrase 40/56. */
+   through the text alone, never as a grey flash. Site scale: corners 16/24, phrase 40/56. */
 .intro {
   --ease-curtain: cubic-bezier(0.76, 0, 0.24, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -10,8 +10,8 @@
   pointer-events: all;
   cursor: progress;
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 21px;
+  font-size: 16px;
+  line-height: 24px;
   letter-spacing: 0;
   color: var(--c-label);
 }
@@ -87,7 +87,7 @@
 @keyframes intro-curtain { to { transform: translateY(-100%); } }
 
 @media (max-width: 1023px) {
-  .intro { font-size: 12px; line-height: 18px; letter-spacing: 0.01em; }
+  .intro { font-size: 14px; line-height: 21px; letter-spacing: 0; }
   .intro-tl, .intro-bl { left: 16px; }
   .intro-tl, .intro-tr { top: calc(16px + env(safe-area-inset-top)); }
   .intro-tr { right: 16px; }

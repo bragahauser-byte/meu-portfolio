@@ -71,9 +71,11 @@ html, body, #root {
   --link-hover:   var(--c-accent);
 
   /* Grade desktop (frame de 1920px do Figma): imagem da home 1074px de
-     largura; coluna de texto do projeto 437px, imagem começando em 501px. */
+     largura. Coluna de texto do projeto estreitada de leve (era 437px) para
+     as imagens crescerem: 390px a 1920, nunca menos de 310px; as margens de
+     32px continuam iguais. */
   --home-img-w: 55.9375vw;
-  --proj-col: clamp(340px, 22.76vw, 437px);
+  --proj-col: clamp(310px, 20.3vw, 390px);
 }
 
 @media (max-width: 1023px) {
@@ -190,23 +192,23 @@ html, body, #root {
 }
 
 /* ── Escala tipográfica ───────────────────────────────────────────────────────
-   Uma família (PP Neue Montreal) e quatro tamanhos para o site inteiro:
+   Uma família (PP Neue Montreal) e TRÊS tamanhos para o site inteiro — nada
+   fora deles, em nenhuma página:
      32/38  Heading   Medium 500, -0.02em, #202124 — títulos e chamadas (40 de
                       entrelinha quando quebra: o texto grande da About, a intro)
-     16/24  Body      Regular 400, 0, #34383D — textos corridos, parágrafos
-     14/21  Secondary Book, 0, #555B63 — navegação, cabeçalhos, apoio, rodapé
-     12/18  Caption   Book, +0.01em, #656B72 — legendas e metadados
-                      (+0.06em em caixa alta)
+     16/24  Texto     Book, 0 — corpo (#34383D), navegação, cabeçalhos, títulos,
+                      rodapé (#202124 nos principais, #555B63 nos de apoio)
+     14/21  Pequeno   Book, 0 — só no que precisa ser menor: colunas do About e
+                      créditos no celular, legendas (#555B63 / #656B72)
    O site só tem o arquivo Book da família: ele faz as vezes de Book e Regular. */
 .type-32 { font-size: 32px; line-height: 38px; letter-spacing: -0.02em; font-weight: 500; }
 .type-16 { font-size: 16px; line-height: 24px; letter-spacing: 0; }
 .type-14 { font-size: 14px; line-height: 21px; letter-spacing: 0; }
-.type-12 { font-size: 12px; line-height: 18px; letter-spacing: 0.01em; }
 
-.type-hero   { font-size: 14px; line-height: 21px; letter-spacing: 0; }
-.type-title  { font-size: 14px; line-height: 21px; letter-spacing: 0; }
+.type-hero   { font-size: 16px; line-height: 24px; letter-spacing: 0; }
+.type-title  { font-size: 16px; line-height: 24px; letter-spacing: 0; }
 .type-body   { font-size: 16px; line-height: 24px; letter-spacing: 0; }
-.type-footer { font-size: 14px; line-height: 21px; letter-spacing: 0; }
+.type-footer { font-size: 16px; line-height: 24px; letter-spacing: 0; }
 
 /* ── Contador de imagens da home ──────────────────────────────────────────────
    Cada botão tem 18×18px de área de clique (padding 6px, compensado com

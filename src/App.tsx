@@ -1049,8 +1049,8 @@ function ProjectPage({
         className="proj-desktop hidden min-[900px]:flex"
         style={{ paddingTop: 32, paddingBottom: 32 }}
       >
-        {/* Left: text column — 437px at 1920 (Figma), 32px from the screen
-            edge and 32px from the images. */}
+        {/* Left: text column — 390px at 1920 (--proj-col), 32px from the
+            screen edge and 32px from the images. */}
         <div
           style={{
             flexShrink: 0,
