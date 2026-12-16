@@ -45,7 +45,6 @@ import MetroDemo, { type DemoKind } from "./MetroDemo"
 import MindflowDemo, { type MindflowKind } from "./MindflowDemo"
 
 // ── Mindflow detail ───────────────────────────────────────────────────────────
-import imgMfC1 from "@/imports/Mindflow/card-1.webp"
 import imgMf1 from "@/imports/Mindflow/01.webp"
 import imgMf2 from "@/imports/Mindflow/02.webp"
 import imgMf3 from "@/imports/Mindflow/03.webp"
@@ -57,7 +56,6 @@ import imgMf8 from "@/imports/Mindflow/08.webp"
 import imgMf9 from "@/imports/Mindflow/09.webp"
 
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
-import imgMtC1 from "@/imports/Metro/card-1.webp"
 import imgMt1 from "@/imports/Metro/01.webp"
 import imgMt2 from "@/imports/Metro/02.webp"
 import imgMt3 from "@/imports/Metro/03.webp"
@@ -125,7 +123,9 @@ const mindflowSlide = (demo: MindflowKind): ScreenVideo => ({
 // "bg" marks a mockup slide with a flat background: the mobile gallery shows
 // these whole (object-contain, blending into bg) instead of cropping them.
 // Full-bleed photos have no bg and are always object-cover.
-// Order on the home: Decolar, São Paulo Metro, Mindflow, PlayStation, Soundroom.
+// Order on the home: Decolar, Mindflow, São Paulo Metro, PlayStation, Soundroom.
+// Phone slides use their project's first slide (one 393×852 phone on the
+// 1834×1606 slide, the same size as Decolar's), with the walkthrough on it.
 const carouselItems: {
   img: string
   project: ProjectId
@@ -135,18 +135,18 @@ const carouselItems: {
   { img: imgC2, project: "decolar", bg: "#F4F5F0" },
   { img: imgC3, project: "decolar" },
   { img: imgC4, project: "decolar", bg: "#F4F5F0" },
+  { img: imgMf3, project: "mindflow", bg: "#131313", video: mindflowSlide("mf-mood") },
   {
-    img: imgMtC1,
+    img: imgMt1,
     project: "metro",
     bg: "#EBEBEB",
-    // the empty phone screen of the card: 2192×4766 at 2351,829 (of 6900×6424)
+    // the phone screen of the slide: 393×852 at 720,377 (of 1834×1606)
     video: {
       ...metroVideo,
-      frame: 6900 / 6424,
-      rect: [(2351 / 6900) * 100, (829 / 6424) * 100, (2192 / 6900) * 100, (4766 / 6424) * 100],
+      frame: 1834 / 1606,
+      rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
     },
   },
-  { img: imgMfC1, project: "mindflow", bg: "#131313" },
   { img: imgC0, project: "playstation", bg: "#0B0C10" },
   { img: imgC1, project: "playstation" },
   { img: imgC5, project: "soundroom", bg: "#0B0C10" },
@@ -256,12 +256,12 @@ const projects: Record<ProjectId, {
     subtitle: t.projects.mindflow.subtitle,
     paragraphs: t.projects.mindflow.paragraphs,
     note: mindflowNote,
-    // Home → navbar → Mood Meter → adapted Homes → new task → complete a task
+    // Mood Meter → Home → navbar → adapted Homes → new task → complete a task
     // → history → icons → settings
-    images: [imgMf1, imgMf2, imgMf3, imgMf4, imgMf5, imgMf6, imgMf7, imgMf8, imgMf9],
+    images: [imgMf3, imgMf1, imgMf2, imgMf4, imgMf5, imgMf6, imgMf7, imgMf8, imgMf9],
     videos: {
-      1: mindflowSlide("mf-nav"),
-      2: mindflowSlide("mf-mood"),
+      0: mindflowSlide("mf-mood"),
+      2: mindflowSlide("mf-nav"),
       5: {
         demo: "mf-task",
         frame: 1834 / 1606,

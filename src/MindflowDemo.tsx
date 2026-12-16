@@ -2,18 +2,19 @@
 // (src/MetroDemo.tsx): the app's own screens exported at 3x from the Figma
 // file, moved with the Web Animations API, and the portfolio's pointer
 // (arrow at rest, dot over what can be touched) drawn light for the dark UI.
-//   mf-nav   — the gradient ring around the check-in button keeps turning.
+//   mf-nav   — the colours flow through the check-in ring (the ring stays).
 //   mf-mood  — the Mood Meter: the handle is dragged through the four
 //              quadrants; its glow, the line under the title and the slide's
-//              Gemini-style fade follow the emotion.
+//              Gemini-style glow (always drifting) follow the emotion.
 //   mf-task  — Home → scroll → open a task → check its four steps →
 //              Concluir tarefa → confetti → Ir para a Home, where "Feitas"
 //              now counts one more.
 //   mf-icons — one icon of the grid at a time grows and lights up like a
 //              Gemini spark: bright from the top down to the middle, then
 //              dim below it.
-// Slide demos cover the whole 1834×1606 slide; the task demo sits inside the
-// phone screen (393×852) of its slide.
+// Slide demos cover the whole 1834×1606 slide (their root is a size container,
+// so slide lengths can be written in cqw); the task demo sits inside the phone
+// screen (393×852) of its slide.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ICONS } from "./mindflow-icons"
 import imgMood from "@/imports/Mindflow/demo/mood-base.webp" // empty grid, no handle, no subtitle
@@ -22,10 +23,6 @@ import imgSubIrritado from "@/imports/Mindflow/demo/sub-irritado.webp"
 import imgSubAnimado from "@/imports/Mindflow/demo/sub-animado.webp"
 import imgSubCalmo from "@/imports/Mindflow/demo/sub-calmo.webp"
 import imgSubTriste from "@/imports/Mindflow/demo/sub-triste.webp"
-import imgFadeRm from "@/imports/Mindflow/demo/fade-rm.webp"
-import imgFadeOr from "@/imports/Mindflow/demo/fade-or.webp"
-import imgFadeGr from "@/imports/Mindflow/demo/fade-gr.webp"
-import imgFadeBl from "@/imports/Mindflow/demo/fade-bl.webp"
 import imgHome from "@/imports/Mindflow/demo/home.webp" // the whole 393×1271 Home, without its nav
 import imgNav from "@/imports/Mindflow/demo/nav.webp" // the floating nav, 393×140, transparent
 import imgTask1 from "@/imports/Mindflow/demo/task-1.webp"
@@ -164,14 +161,19 @@ function pointer(x: P[], y: P[], show: F[], gs: Gesture[], L: number): N {
 
 type Demo = { loop: number; rest: number; nodes: N[]; bg?: string; round?: boolean }
 
-// ── nav: the check-in ring turns ─────────────────────────────────────────────
+// ── nav: the colours flow through the check-in ring ──────────────────────────
 // Over the slide image: the ring is 156.1 px at 848.9,724.7 with an 8.16 px
-// stroke inside; the Mood Meter's colours (red-magenta, purple, blue, aqua,
-// green) as a conic gradient that rotates.
+// stroke inside. The ring itself stays still; what moves is the colour inside
+// it — the Mood Meter's red-magenta, purple, blue, aqua and green, as a long
+// diagonal band (there and back again, so it repeats seamlessly) sliding
+// through the ring.
 const nav: Demo = (() => {
   const L = 6000
   const stroke = (8.16 / 78.05) * 100
   const ring = `radial-gradient(farthest-side, transparent ${100 - stroke - 0.8}%, #000 ${100 - stroke}%)`
+  const P = 48 // one period of the band, in % of the gradient line
+  const C = ["#FF3D6E", "#7A3CFF", "#2F5BFF", "#12A7B6", "#3CC45A", "#12A7B6", "#2F5BFF", "#7A3CFF", "#FF3D6E"]
+  const band = `repeating-linear-gradient(135deg, ${C.map((c, i) => `${c} ${(i * P) / 8}%`).join(", ")})`
   return {
     loop: L,
     rest: 0,
@@ -180,28 +182,41 @@ const nav: Demo = (() => {
         style: {
           ...slide(848.9, 724.7, 156.1, 156.1),
           borderRadius: "9999px",
-          background: "conic-gradient(from 225deg, #FF3D6E, #7A3CFF, #2F5BFF, #12A7B6, #3CC45A, #12A7B6 80%, #7A3CFF 92%, #FF3D6E)",
+          overflow: "hidden",
           WebkitMaskImage: ring,
           maskImage: ring,
         },
-        frames: [at(0, { transform: "rotate(0deg)" }), at(L, { transform: "rotate(360deg)" })],
+        kids: [
+          {
+            // 3× the ring, so the band always covers it; moving it one period
+            // along the 135° line is P% of its own size on both axes
+            style: { position: "absolute", left: "-200%", top: "-200%", width: "300%", height: "300%", background: band },
+            frames: [at(0, { transform: "translate(0%, 0%)" }), at(L, { transform: `translate(${P}%, ${P}%)` })],
+          },
+        ],
       },
     ],
   }
 })()
 
 // ── mood: the Mood Meter ─────────────────────────────────────────────────────
-type Mood = { sub: string; fade: string; at: [number, number]; a: string; b: string }
+// One phone, at the Home's place on the slide (393×852 at 720.5,377). Under
+// it a Gemini-style glow rises from the bottom edge: soft ellipses that keep
+// drifting and breathing, in the colours of the emotion being picked (a cool
+// blue, purple and aqua mix while nothing is picked).
+type Mood = { sub: string; at: [number, number]; a: string; b: string }
 
 const mood: Demo = (() => {
   const L = 15000
-  const C: [number, number] = [196.5, 478] // the handle at rest, centre of the grid
+  // the handle at rest: the crossing of the grid's two axes (grid 24–369 ×
+  // 249–594, gaps at x 193.7–199.3 and y 419–424)
+  const C: [number, number] = [196.5, 421.5]
   // the handle centres of the four check-in screens (Figma), with their
   // quadrant gradient (a → b)
-  const IR: Mood = { sub: imgSubIrritado, fade: imgFadeRm, at: [102, 376], a: "255,59,47", b: "255,61,154" }
-  const AN: Mood = { sub: imgSubAnimado, fade: imgFadeOr, at: [286, 360], a: "255,138,31", b: "255,200,61" }
-  const CA: Mood = { sub: imgSubCalmo, fade: imgFadeGr, at: [276, 564], a: "18,167,182", b: "60,196,90" }
-  const TR: Mood = { sub: imgSubTriste, fade: imgFadeBl, at: [119, 532], a: "47,91,255", b: "122,60,255" }
+  const IR: Mood = { sub: imgSubIrritado, at: [102, 376], a: "255,59,47", b: "255,61,154" }
+  const AN: Mood = { sub: imgSubAnimado, at: [286, 360], a: "255,138,31", b: "255,200,61" }
+  const CA: Mood = { sub: imgSubCalmo, at: [276, 564], a: "18,167,182", b: "60,196,90" }
+  const TR: Mood = { sub: imgSubTriste, at: [119, 532], a: "47,91,255", b: "122,60,255" }
   // drags: start → end; the handle eases back to the centre at the end
   const D = [1600, 3300, 5000, 6700]
   const DUR = 850
@@ -216,6 +231,15 @@ const mood: Demo = (() => {
     op(b + delay, 1, STD),
     op(b + delay + dur, 0),
     op(L, 0),
+  ]
+  // on before the first drag and after the handle is back
+  const idle = (delay: number, dur: number): F[] => [
+    op(0, 1),
+    op(D[0] + delay, 1, STD),
+    op(D[0] + delay + dur, 0),
+    op(BACK + delay, 0, STD),
+    op(BACK + delay + dur, 1),
+    op(L, 1),
   ]
 
   // where the handle is
@@ -280,9 +304,55 @@ const mood: Demo = (() => {
     ),
   }
 
+  // the slide's glow: three soft ellipses below the bottom edge, each in a
+  // slot that drifts on its own (x on one period, y and size on another), and
+  // inside each slot one layer per state that crossfades with the emotion
+  const SINE = "cubic-bezier(0.45, 0, 0.55, 1)"
+  const swing = (vals: string[], period: number, prop: (v: string) => Record<string, string>): F[] => {
+    const out: F[] = []
+    for (let t = 0, k = 0; t <= L; t += period / 2, k++) out.push(at(t, prop(vals[k % vals.length]), SINE))
+    return out
+  }
+  // [x, y, w, h] on the slide, the colour (a or b) of each state, peak alpha,
+  // x swing, y swing, scale swing, and their periods
+  const blobs = [
+    { box: [-160, 1290, 1300, 640], pick: "a", alpha: 0.62, dx: ["0%", "9%"], dy: ["0%", "-7%"], ds: ["1", "1.1"], px: L, py: L / 2 },
+    { box: [700, 1320, 1300, 620], pick: "b", alpha: 0.58, dx: ["0%", "-10%"], dy: ["-4%", "4%"], ds: ["1.08", "0.96"], px: L, py: L / 3 },
+    { box: [440, 1440, 960, 420], pick: "c", alpha: 0.5, dx: ["-6%", "6%"], dy: ["2%", "-6%"], ds: ["1", "1.14"], px: L / 2, py: L },
+  ] as const
+  // the idle mix, then the four emotions; c is a lighter core between a and b
+  const states: { a: string; b: string; c: string; frames: F[] }[] = [
+    { a: "47,91,255", b: "122,60,255", c: "18,167,182", frames: idle(200, 900) },
+    ...seq.map((m, i) => ({ a: m.a, b: m.b, c: m.b, frames: on(...span(i), 200, 900) })),
+  ]
+  const aurora: N[] = blobs.map((bl) => ({
+    style: slide(bl.box[0], bl.box[1], bl.box[2], bl.box[3]),
+    frames: swing([...bl.dx], bl.px, (v) => ({ transform: `translateX(${v})` })),
+    kids: [
+      {
+        style: fill,
+        frames: swing(
+          bl.dy.map((y, k) => `${y}|${bl.ds[k]}`),
+          bl.py,
+          (v) => ({ transform: `translateY(${v.split("|")[0]}) scale(${v.split("|")[1]})` }),
+        ),
+        kids: states.map((s) => {
+          const c = s[bl.pick]
+          return {
+            style: {
+              ...fill,
+              borderRadius: "50%",
+              background: `radial-gradient(closest-side, rgba(${c},${bl.alpha}) 0%, rgba(${c},${bl.alpha * 0.55}) 42%, rgba(${c},${bl.alpha * 0.18}) 72%, rgba(${c},0) 100%)`,
+            },
+            frames: s.frames,
+          }
+        }),
+      },
+    ],
+  }))
+
   // the line under "Como você está?"
   const subOn = (i: number): F[] => on(span(i)[0], span(i)[1], 300, 380)
-  const neutral: F[] = [op(0, 1), op(D[0] + 300, 1, STD), op(D[0] + 680, 0), op(BACK + 300, 0, STD), op(BACK + 680, 1), op(L, 1)]
 
   // the pointer comes in, holds the handle through the four drags, lets go
   const LET = D[3] + DUR + 700
@@ -294,17 +364,16 @@ const mood: Demo = (() => {
     rest: 0, // the handle at the centre, as the screen opens
     bg: "#131313",
     nodes: [
-      // the slide's fade turns to the colour of the emotion
-      ...seq.map((m, i): N => ({ style: fill, img: m.fade, frames: on(...span(i), 200, 900) })),
+      ...aurora,
       {
         style: {
-          ...slide(527.93, 160, 778.14, 1686.96),
+          ...slide(720.5, 377, W, H),
           containerType: "size",
           clipPath: `inset(0 round ${(48 / W) * 100}% / ${(48 / H) * 100}%)`,
         },
         kids: [
           { style: fill, img: imgMood },
-          { style: screen(24, 171, 345, 48), img: imgSubNeutro, frames: neutral },
+          { style: screen(24, 171, 345, 48), img: imgSubNeutro, frames: idle(300, 380) },
           ...seq.map((m, i): N => ({ style: screen(24, 171, 345, 48), img: m.sub, frames: subOn(i) })),
           { style: fill, frames: end(move, L), kids: [...seq.map(glow), ...seq.map(halo), handle] },
           pointer(px, py, [op(0, 0), op(500, 0, OUT), op(800, 1), op(LET + 750, 1, FADE), op(LET + 1100, 0)], [{ hover: 1250, press: 1480, release: LET, leave: LET + 260 }], L),
@@ -459,12 +528,15 @@ const task: Demo = (() => {
 })()
 
 // ── icons: one at a time lights up ───────────────────────────────────────────
-// The spark of the reference: lilac at the top, brightest at the middle (blue,
-// or red-pink on every other one), and only a dim trace of it below.
+// The spark of the reference: near-white lilac at the top, most saturated at
+// the middle (blue, or red-pink on every other one), then a sharp step down to
+// a dimmer — but still clearly visible on the #131313 slide — tone below.
 const SPARK = {
-  blue: [[0, "#F4EAFF", 1], [0.2, "#CDB0FF", 1], [0.36, "#8FA6FF", 1], [0.49, "#2E8EFF", 1], [0.53, "#1F74E0", 0.42], [0.75, "#164E9C", 0.3], [1, "#0D2F63", 0.18]],
-  magenta: [[0, "#F1E4FF", 1], [0.2, "#D9A6F5", 1], [0.36, "#FF7A9C", 1], [0.49, "#FF4D6A", 1], [0.53, "#D63C50", 0.42], [0.75, "#962837", 0.3], [1, "#5A141E", 0.18]],
+  blue: [[0, "#FBF2FF", 1], [0.18, "#E4CCFF", 1], [0.32, "#B99EFF", 1], [0.44, "#79A6FF", 1], [0.5, "#3D96FF", 1], [0.52, "#3474DC", 0.66], [0.75, "#2A5DB8", 0.54], [1, "#244E9E", 0.46]],
+  magenta: [[0, "#FFF2F8", 1], [0.18, "#F9CCEA", 1], [0.32, "#EBA1DC", 1], [0.44, "#FF7898", 1], [0.5, "#FF5468", 1], [0.52, "#D84A5E", 0.66], [0.75, "#B73E52", 0.54], [1, "#983447", 0.46]],
 } as const
+// a faint halo in the spark's top colour, so it reads on the grey slide
+const SPARK_GLOW = { blue: "rgba(160,150,255,0.45)", magenta: "rgba(255,140,190,0.45)" } as const
 
 const icons: Demo = (() => {
   const STEP = 1500
@@ -487,11 +559,12 @@ const icons: Demo = (() => {
     if (k < 0) return { style: slide(cx - 22, cy - 22, 44, 44), svg: gray }
     const t = k * STEP
     const id = `mf-spark-${name}`
-    const stops = SPARK[k % 2 ? "magenta" : "blue"]
+    const tone = k % 2 ? "magenta" : "blue"
+    const stops = SPARK[tone]
     const lit = svg(
       paths,
       `url(#${id})`,
-      2,
+      1.6,
       <defs>
         <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="3" x2="0" y2="41">
           {stops.map(([o, c, a]) => (
@@ -507,7 +580,7 @@ const icons: Demo = (() => {
       frames: [at(0, s(1)), at(t, s(1), OUT), at(t + 520, s(GROW)), at(t + 1150, s(GROW), STD), at(t + 1650, s(1)), at(L, s(1))],
       kids: [
         { style: fill, svg: gray, frames: lift(1, 0) },
-        { style: fill, svg: lit, frames: lift(0, 1) },
+        { style: { ...fill, filter: `drop-shadow(0 0 1.5px ${SPARK_GLOW[tone]})` }, svg: lit, frames: lift(0, 1) },
       ],
     }
   })
@@ -607,6 +680,7 @@ export default function MindflowDemo({
       style={{
         visibility: ready ? "visible" : "hidden",
         background: demo.bg,
+        containerType: "size",
         clipPath: demo.round ? `inset(0 round ${(48 / W) * 100}% / ${(48 / H) * 100}%)` : undefined,
       }}
     >
