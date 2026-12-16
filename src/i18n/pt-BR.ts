@@ -1,6 +1,6 @@
 // Português (Brasil)
 import type { Messages } from "./en"
-import { g, workco } from "./shared"
+import { g, workco, mindflowPeople } from "./shared"
 
 const ptBR: Messages = {
   intro: {
@@ -60,6 +60,23 @@ const ptBR: Messages = {
         link: "projeto da Work & Co. para o MTA",
         after: ".",
         beta: "Explorar a versão beta",
+      },
+    },
+    mindflow: {
+      title: "Mindflow",
+      subtitle: "Trabalho de Conclusão de Curso",
+      paragraphs: [
+        "As tarefas do dia a dia estão muito ligadas ao que sentimos, mas a maioria das ferramentas de produtividade trata a rotina como uma lista fixa de compromissos, sem considerar o estado emocional de quem está por trás dela. Energia, motivação e bem-estar emocional influenciam a forma como encaramos até as atividades mais simples.",
+        "O Mindflow é um aplicativo de gestão de tarefas que explora uma abordagem mais humana para a organização do dia a dia, considerando o estado emocional de quem usa como parte do planejamento. Por meio de um check-in emocional baseado no Mood Meter, a pessoa identifica como está se sentindo combinando duas dimensões: energia e agradabilidade.",
+        "A partir da emoção escolhida, a experiência se adapta. A Home ajusta a quantidade e a complexidade das tarefas sugeridas, oferecendo uma forma mais leve de encarar as responsabilidades do dia de acordo com o que a pessoa sente naquele momento. Em vez de esperar o mesmo nível de produtividade todos os dias, o Mindflow propõe uma relação mais flexível entre emoções e organização pessoal.",
+        "O projeto investiga como a consciência emocional pode fazer parte de uma experiência digital prática, ajudando as pessoas a construir rotinas mais atentas às suas necessidades e ao seu dia a dia.",
+      ],
+      // the note under the text: before + the four names (", " and `and`) + after
+      note: {
+        before: "Desenvolvido em colaboração com ",
+        people: mindflowPeople,
+        and: " e ",
+        after: ".",
       },
     },
     playstation: {
@@ -140,7 +157,7 @@ const ptBR: Messages = {
     home: {
       title: "Gabriel Braga — Designer em São Paulo | Product, UX/UI e Design Visual",
       description:
-        "Gabriel Braga é designer em São Paulo, atualmente na Work & Co. Trabalhos selecionados de product design, UX/UI, interface e design visual: Decolar, Metrô de São Paulo, PlayStation Connect e Soundroom.",
+        "Gabriel Braga é designer em São Paulo, atualmente na Work & Co. Trabalhos selecionados de product design, UX/UI, interface e design visual: Decolar, Metrô de São Paulo, Mindflow, PlayStation Connect e Soundroom.",
     },
     routes: {
       decolar: {
@@ -157,6 +174,11 @@ const ptBR: Messages = {
         title: "PlayStation Connect — Estudo de caso UX/UI | Gabriel Braga",
         description:
           "Estudo de design de Gabriel Braga para o PlayStation Connect: um launcher nativo para PC que leva os jogos PlayStation, a continuidade da conta e uma assinatura a quem joga no PC.",
+      },
+      mindflow: {
+        title: "Mindflow — Trabalho de Conclusão de Curso | Gabriel Braga",
+        description:
+          "Mindflow, trabalho de conclusão de curso de Gabriel Braga: um app de gestão de tarefas com check-in emocional baseado no Mood Meter, que adapta a quantidade e a complexidade das tarefas do dia ao que você sente.",
       },
       soundroom: {
         title: "Soundroom — Estudo de caso UX/UI | Gabriel Braga",

@@ -3,7 +3,7 @@
 // no-break spaces, so the punctuation never starts a line on its own. (The
 // site's typeface has no narrow no-break space, so the regular one is used.)
 import type { Messages } from "./en"
-import { g, workco } from "./shared"
+import { g, workco, mindflowPeople } from "./shared"
 
 const frFR: Messages = {
   intro: {
@@ -64,6 +64,23 @@ const frFR: Messages = {
         link: "projet de Work & Co. pour la MTA",
         after: ".",
         beta: "Découvrir la bêta",
+      },
+    },
+    mindflow: {
+      title: "Mindflow",
+      subtitle: "Projet de fin d'études",
+      paragraphs: [
+        "Les tâches du quotidien sont étroitement liées à ce que l'on ressent, et pourtant la plupart des outils de productivité traitent la routine comme une suite d'engagements figés, sans tenir compte de l'état émotionnel de la personne qui les accomplit. L'énergie, la motivation et le bien-être émotionnel influencent la façon dont on aborde même les activités les plus simples.",
+        "Mindflow est une application de gestion de tâches qui explore une approche plus humaine de l'organisation au quotidien, en intégrant l'état émotionnel de la personne à la planification. Grâce à un check-in émotionnel inspiré du Mood Meter, on identifie ce que l'on ressent en combinant deux dimensions : l'énergie et l'agrément.",
+        "Selon l'émotion choisie, l'expérience s'adapte. La Home ajuste le nombre et la complexité des tâches proposées, pour aborder les responsabilités du jour de manière plus réaliste, en fonction de ce que l'on ressent sur le moment. Plutôt que d'attendre le même niveau de productivité chaque jour, Mindflow propose une relation plus souple entre les émotions et l'organisation personnelle.",
+        "Le projet explore la façon dont la conscience émotionnelle peut s'intégrer à une expérience numérique concrète, pour aider chacun à construire des routines plus attentives à ses besoins et à son quotidien.",
+      ],
+      // the note under the text: before + the four names (", " and `and`) + after
+      note: {
+        before: "Développé en collaboration avec ",
+        people: mindflowPeople,
+        and: " et ",
+        after: ".",
       },
     },
     playstation: {
@@ -144,7 +161,7 @@ const frFR: Messages = {
     home: {
       title: "Gabriel Braga — Designer à São Paulo, Brésil | Produit, UX/UI et design visuel",
       description:
-        "Gabriel Braga est designer à São Paulo, au Brésil, actuellement chez Work & Co. Une sélection de travaux en design produit, UX/UI, design d'interface et design visuel : Decolar, Métro de São Paulo, PlayStation Connect et Soundroom.",
+        "Gabriel Braga est designer à São Paulo, au Brésil, actuellement chez Work & Co. Une sélection de travaux en design produit, UX/UI, design d'interface et design visuel : Decolar, Métro de São Paulo, Mindflow, PlayStation Connect et Soundroom.",
     },
     routes: {
       decolar: {
@@ -161,6 +178,11 @@ const frFR: Messages = {
         title: "PlayStation Connect — Étude de cas UX/UI | Gabriel Braga",
         description:
           "Étude de design de Gabriel Braga pour PlayStation Connect : un launcher natif pour PC qui apporte les jeux PlayStation, la continuité du compte et un abonnement aux joueurs PC.",
+      },
+      mindflow: {
+        title: "Mindflow — Projet de fin d'études | Gabriel Braga",
+        description:
+          "Mindflow, projet de fin d'études de Gabriel Braga : une application de gestion de tâches avec un check-in émotionnel inspiré du Mood Meter, qui adapte le nombre et la complexité des tâches du jour à ce que l'on ressent.",
       },
       soundroom: {
         title: "Soundroom — Étude de cas UX/UI | Gabriel Braga",

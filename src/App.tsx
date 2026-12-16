@@ -42,6 +42,20 @@ import imgDec9 from "@/imports/Decolar/09.webp"
 import imgDec10 from "@/imports/Decolar/10.webp"
 
 import MetroDemo, { type DemoKind } from "./MetroDemo"
+import MindflowDemo, { type MindflowKind } from "./MindflowDemo"
+
+// ── Mindflow detail ───────────────────────────────────────────────────────────
+import imgMfC1 from "@/imports/Mindflow/card-1.webp"
+import imgMf1 from "@/imports/Mindflow/01.webp"
+import imgMf2 from "@/imports/Mindflow/02.webp"
+import imgMf3 from "@/imports/Mindflow/03.webp"
+import imgMf4 from "@/imports/Mindflow/04.webp"
+import imgMf5 from "@/imports/Mindflow/05.webp"
+import imgMf6 from "@/imports/Mindflow/06.webp"
+import imgMf7 from "@/imports/Mindflow/07.webp"
+import imgMf8 from "@/imports/Mindflow/08.webp"
+import imgMf9 from "@/imports/Mindflow/09.webp"
+import imgMf10 from "@/imports/Mindflow/10.webp"
 
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
 import imgMtC1 from "@/imports/Metro/card-1.webp"
@@ -67,16 +81,17 @@ import { t, type HeroWord } from "./i18n"
 // ── Types & data ──────────────────────────────────────────────────────────────
 // Aviva is off the site for now (dec/2026): its images stay in src/imports/Aviva
 // and the commit that removed it can be reverted to bring it back.
-type ProjectId = "playstation" | "decolar" | "metro" | "soundroom"
+type ProjectId = "playstation" | "decolar" | "metro" | "mindflow" | "soundroom"
 
 // A screen recording placed inside the flat screen of a mockup image.
 // The recordings show the 1067.43×690 prototype screen centred on a #2C2C2C
 // canvas; only that screen is shown, cropped exactly, on top of the same
 // screen in the still image (which stays underneath as its poster).
 type ScreenVideo = {
-  // a recording, or "demo": an animation built in code (src/MetroDemo.tsx)
+  // a recording, or "demo": an animation built in code (src/MetroDemo.tsx,
+  // src/MindflowDemo.tsx)
   src?: string
-  demo?: DemoKind
+  demo?: DemoKind | MindflowKind
   // the image's own aspect ratio (width / height)
   frame: number
   // the screen inside the image, in % of the image: left, top, width, height
@@ -98,10 +113,20 @@ const metroVideo = {
   radius: 32 / 393,
 }
 
+// Mindflow: the slide demos cover the whole 1834×1606 slide; the task demo
+// sits on the phone screen (550×1193 at 642,207 on its slide, 48 px corners)
+const mindflowSlide = (demo: MindflowKind): ScreenVideo => ({
+  demo,
+  frame: 1834 / 1606,
+  rect: [0, 0, 100, 100],
+  crop: [0, 0, 1834, 1606],
+  size: [1834, 1606],
+})
+
 // "bg" marks a mockup slide with a flat background: the mobile gallery shows
 // these whole (object-contain, blending into bg) instead of cropping them.
 // Full-bleed photos have no bg and are always object-cover.
-// Order on the home: Decolar, São Paulo Metro, PlayStation, Soundroom.
+// Order on the home: Decolar, São Paulo Metro, Mindflow, PlayStation, Soundroom.
 const carouselItems: {
   img: string
   project: ProjectId
@@ -122,6 +147,7 @@ const carouselItems: {
       rect: [(2351 / 6900) * 100, (829 / 6424) * 100, (2192 / 6900) * 100, (4766 / 6424) * 100],
     },
   },
+  { img: imgMfC1, project: "mindflow", bg: "#131313" },
   { img: imgC0, project: "playstation", bg: "#0B0C10" },
   { img: imgC1, project: "playstation" },
   { img: imgC5, project: "soundroom", bg: "#0B0C10" },
@@ -147,6 +173,24 @@ const metroNote = (
       >
         {t.projects.metro.note.beta}
       </a>
+    </p>
+  </div>
+)
+
+// closes the Mindflow text: the people who made it with me
+const mindflowNote = (
+  <div className="type-body m-0 text-secondary [word-break:break-word]">
+    <p className="m-0">
+      {t.projects.mindflow.note.before}
+      {t.projects.mindflow.note.people.map(([name, href], i, all) => (
+        <Fragment key={href}>
+          <a className={ext} href={href} target="_blank" rel="noopener noreferrer">
+            {name}
+          </a>
+          {i < all.length - 2 ? ", " : i === all.length - 2 ? t.projects.mindflow.note.and : ""}
+        </Fragment>
+      ))}
+      {t.projects.mindflow.note.after}
     </p>
   </div>
 )
@@ -206,6 +250,28 @@ const projects: Record<ProjectId, {
         frame: 1834 / 1606,
         rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
       },
+    },
+  },
+  mindflow: {
+    title: t.projects.mindflow.title,
+    subtitle: t.projects.mindflow.subtitle,
+    paragraphs: t.projects.mindflow.paragraphs,
+    note: mindflowNote,
+    // Home → navbar → Mood Meter → adapted Homes → new task → complete a task
+    // → history → icons → settings → closing
+    images: [imgMf1, imgMf2, imgMf3, imgMf4, imgMf5, imgMf6, imgMf7, imgMf8, imgMf9, imgMf10],
+    videos: {
+      1: mindflowSlide("mf-nav"),
+      2: mindflowSlide("mf-mood"),
+      5: {
+        demo: "mf-task",
+        frame: 1834 / 1606,
+        rect: [(642 / 1834) * 100, (207 / 1606) * 100, (550.2 / 1834) * 100, (1192.8 / 1606) * 100],
+        crop: [0, 0, 393, 852],
+        size: [393, 852],
+        radius: 48 / 393,
+      },
+      7: mindflowSlide("mf-icons"),
     },
   },
   playstation: {
@@ -416,8 +482,10 @@ function MockupVideo({
               : undefined,
           }}
         >
-          {video.demo ? (
-            <MetroDemo kind={video.demo} armed={armed} playing={shouldPlay} />
+          {video.demo?.startsWith("mf-") ? (
+            <MindflowDemo kind={video.demo as MindflowKind} armed={armed} playing={shouldPlay} />
+          ) : video.demo ? (
+            <MetroDemo kind={video.demo as DemoKind} armed={armed} playing={shouldPlay} />
           ) : (
           <video
             ref={ref}
@@ -1140,6 +1208,7 @@ function ProjectPage({
 const pathToProject: Record<string, ProjectId> = {
   "/decolar": "decolar",
   "/sao-paulo-metro": "metro",
+  "/mindflow": "mindflow",
   "/sound-room": "soundroom",
   "/playstation-connect": "playstation",
 }
@@ -1160,6 +1229,7 @@ const aboutToPath: Record<AboutView, string> = {
 const projectToPath: Record<ProjectId, string> = {
   decolar: "/decolar",
   metro: "/sao-paulo-metro",
+  mindflow: "/mindflow",
   soundroom: "/sound-room",
   playstation: "/playstation-connect",
 }

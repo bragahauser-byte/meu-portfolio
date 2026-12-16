@@ -1,6 +1,6 @@
 // English: the site's own language and the fallback for every other one.
 // The other dictionaries (pt-BR, es-AR, fr-FR) follow this shape exactly.
-import { g, type HeroWord, type Segment } from "./shared"
+import { g, type HeroWord, type Segment, mindflowPeople } from "./shared"
 
 const en = {
   intro: {
@@ -67,6 +67,23 @@ const en = {
         link: "Work & Co.’s MTA project",
         after: ".",
         beta: "Explore beta",
+      },
+    },
+    mindflow: {
+      title: "Mindflow",
+      subtitle: "Undergraduate Capstone Project",
+      paragraphs: [
+        "Everyday tasks are closely connected to how we feel, yet most productivity tools treat daily routines as fixed commitments, overlooking the emotional state of the person behind them. Energy, motivation, and emotional well-being can influence how we approach even the simplest activities.",
+        "Mindflow is a task management application that explores a more human approach to everyday organization, considering the user's emotional state as part of the planning process. Through an emotional check-in based on the Mood Meter, users can identify how they are feeling by combining two dimensions: energy and pleasantness.",
+        "Based on the selected emotion, the experience adapts. The Home screen adjusts the number and complexity of suggested tasks, offering a more manageable way to approach daily responsibilities according to how the user feels in that moment. Rather than expecting the same level of productivity every day, Mindflow proposes a more flexible relationship between emotions and personal organization.",
+        "The project explores how emotional awareness can be integrated into a practical digital experience, helping people build routines that are more responsive to their needs and everyday experiences.",
+      ],
+      // the note under the text: before + the four names (", " and `and`) + after
+      note: {
+        before: "Developed in collaboration with ",
+        people: mindflowPeople,
+        and: " and ",
+        after: ".",
       },
     },
     playstation: {
@@ -150,7 +167,7 @@ const en = {
 
 export type SeoText = {
   home: { title: string; description: string }
-  routes: Record<"decolar" | "metro" | "playstation" | "soundroom", { title: string; description: string }>
+  routes: Record<"decolar" | "metro" | "mindflow" | "playstation" | "soundroom", { title: string; description: string }>
   pages: Record<"about" | "albums" | "books" | "games", { title: string; description: string }>
 }
 

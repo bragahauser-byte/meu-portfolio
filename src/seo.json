@@ -90,8 +90,8 @@
   },
   "home": {
     "title": "Gabriel Braga — Designer in São Paulo, Brazil | Product, UX/UI & Visual Design",
-    "description": "Gabriel Braga is a designer based in São Paulo, Brazil, currently at Work & Co. Selected work across product design, UX/UI, interface and visual design: Decolar, São Paulo Metro, PlayStation Connect and Soundroom.",
-    "lastmod": "2026-12-15"
+    "description": "Gabriel Braga is a designer based in São Paulo, Brazil, currently at Work & Co. Selected work across product design, UX/UI, interface and visual design: Decolar, São Paulo Metro, Mindflow, PlayStation Connect and Soundroom.",
+    "lastmod": "2026-12-16"
   },
   "routes": {
     "decolar": {
@@ -107,6 +107,13 @@
       "title": "São Paulo Metro — Design Study | Gabriel Braga",
       "description": "São Paulo Metro design study by Gabriel Braga: a mobility app concept that brings QR Code ticketing, top-ups, route planning on the metro map and live line status into one clean experience.",
       "lastmod": "2026-12-15"
+    },
+    "mindflow": {
+      "path": "/mindflow/",
+      "name": "Mindflow",
+      "title": "Mindflow — Undergraduate Capstone Project | Gabriel Braga",
+      "description": "Mindflow, an undergraduate capstone project by Gabriel Braga: a task management app with an emotional check-in based on the Mood Meter that adapts the number and complexity of daily tasks to how you feel.",
+      "lastmod": "2026-12-16"
     },
     "playstation": {
       "path": "/playstation-connect/",
