@@ -33,6 +33,19 @@ if (window.name === 'duo-fold' || new URLSearchParams(location.search).get('fold
   window.addEventListener('resize', sync)
 }
 
+// Depois de cada publicação os arquivos de código mudam de nome e os antigos
+// saem do ar. Uma página aberta antes (ou um index.html ainda em cache, o
+// GitHub Pages guarda 10 min) pede um arquivo que não existe mais: em vez de
+// quebrar, recarrega uma vez para buscar a versão nova.
+window.addEventListener('vite:preloadError', (e) => {
+  const key = 'chunk-reload-at'
+  const last = Number(sessionStorage.getItem(key) || 0)
+  if (Date.now() - last < 30000) return
+  e.preventDefault()
+  sessionStorage.setItem(key, String(Date.now()))
+  location.reload()
+})
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>

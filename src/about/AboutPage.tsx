@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Component, Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { CSSProperties, ReactNode } from "react"
 import Carousel3D from "./Carousel3D"
 import { aboutParagraphs, categoryLabel, favorites } from "./data"
@@ -9,7 +9,20 @@ import { setSfxMuted, swoosh, unlockSfx } from "./games/sfx"
 import "./about.css"
 
 // The WebGL stage (and three.js with it) only loads on a Favorites page.
+// A page opened before a deploy asks for a file that no longer exists: try
+// once more after a reload (main.tsx), and if the stage still cannot load or
+// crashes, the CSS carousel takes its place instead of a blank page.
 const ObjectStage = lazy(() => import("./stage/ObjectStage"))
+
+class StageGuard extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
+}
 
 export type AboutView = "about" | Category
 
@@ -349,22 +362,28 @@ function FavoritesScene({
     }
   }, [])
 
+  const carousel = (
+    <Carousel3D
+      kind={kind}
+      items={items}
+      anchor={anchor}
+      playing={playing}
+      reducedMotion={reducedMotion}
+      onActiveChange={onActiveChange}
+      onActivate={onActivate}
+    />
+  )
+
   return (
     <>
       {webgl ? (
-        <Suspense fallback={null}>
-          <ObjectStage kind={kind} items={items} anchor={anchor} reducedMotion={reducedMotion} onActive={onActiveChange} onMusic={setMusicIdx} />
-        </Suspense>
+        <StageGuard fallback={carousel}>
+          <Suspense fallback={null}>
+            <ObjectStage kind={kind} items={items} anchor={anchor} reducedMotion={reducedMotion} onActive={onActiveChange} onMusic={setMusicIdx} />
+          </Suspense>
+        </StageGuard>
       ) : (
-        <Carousel3D
-          kind={kind}
-          items={items}
-          anchor={anchor}
-          playing={playing}
-          reducedMotion={reducedMotion}
-          onActiveChange={onActiveChange}
-          onActivate={onActivate}
-        />
+        carousel
       )}
 
       <div className="about-bottom about-type">

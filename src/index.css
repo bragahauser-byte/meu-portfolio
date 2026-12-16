@@ -190,19 +190,22 @@ html, body, #root {
 }
 
 /* ── Escala tipográfica ───────────────────────────────────────────────────────
-   Uma família (PP Neue Montreal) e três tamanhos para o site inteiro:
-     32/38  Medium 500, -0.02em — títulos e chamadas (40 de entrelinha
-            quando quebra em mais de uma linha: o texto grande da About, a intro)
-     14/21  Book 400, 0 — textos de apoio, navegação, cabeçalhos, rodapé, corpo
-     12/18  Book 400, +0.01em — legendas e metadados (+0.06em em caixa alta)
-   Cores: primary #202124, body #34383D, secondary #555B63, muted #656B72. */
+   Uma família (PP Neue Montreal) e quatro tamanhos para o site inteiro:
+     32/38  Heading   Medium 500, -0.02em, #202124 — títulos e chamadas (40 de
+                      entrelinha quando quebra: o texto grande da About, a intro)
+     16/24  Body      Regular 400, 0, #34383D — textos corridos, parágrafos
+     14/21  Secondary Book, 0, #555B63 — navegação, cabeçalhos, apoio, rodapé
+     12/18  Caption   Book, +0.01em, #656B72 — legendas e metadados
+                      (+0.06em em caixa alta)
+   O site só tem o arquivo Book da família: ele faz as vezes de Book e Regular. */
 .type-32 { font-size: 32px; line-height: 38px; letter-spacing: -0.02em; font-weight: 500; }
+.type-16 { font-size: 16px; line-height: 24px; letter-spacing: 0; }
 .type-14 { font-size: 14px; line-height: 21px; letter-spacing: 0; }
 .type-12 { font-size: 12px; line-height: 18px; letter-spacing: 0.01em; }
 
 .type-hero   { font-size: 14px; line-height: 21px; letter-spacing: 0; }
 .type-title  { font-size: 14px; line-height: 21px; letter-spacing: 0; }
-.type-body   { font-size: 14px; line-height: 21px; letter-spacing: 0; }
+.type-body   { font-size: 16px; line-height: 24px; letter-spacing: 0; }
 .type-footer { font-size: 14px; line-height: 21px; letter-spacing: 0; }
 
 /* ── Contador de imagens da home ──────────────────────────────────────────────
