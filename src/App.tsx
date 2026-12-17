@@ -11,7 +11,6 @@ import { useLocation, useNavigate } from "react-router-dom"
 import seo from "./seo.json"
 import AboutPage from "./about/AboutPage"
 import type { AboutView } from "./about/AboutPage"
-import Intro from "./Intro"
 
 // ── Home carousel images ──────────────────────────────────────────────────────
 import imgC0 from "@/imports/Playstation/01.webp"
@@ -20,6 +19,10 @@ import imgC2 from "@/imports/Decolar/card-1.webp"
 import imgC3 from "@/imports/Decolar/card-2.webp"
 import imgC4 from "@/imports/Decolar/card-3.webp"
 import imgC5 from "@/imports/Soundroom/card-1.webp"
+import imgPedroC1 from "@/imports/PedroBraga/card-1.webp"
+import imgMaluC1 from "@/imports/MaluRoque/card-1.webp"
+import vidMaluWebm from "@/imports/MaluRoque/navegacao.webm"
+import vidMaluMp4 from "@/imports/MaluRoque/navegacao.mp4"
 
 // ── Playstation detail ────────────────────────────────────────────────────────
 import imgPS1 from "@/imports/Playstation/01.webp"
@@ -103,6 +106,9 @@ type ScreenVideo = {
   // a recording, or "demo": an animation built in code (src/MetroDemo.tsx,
   // src/MindflowDemo.tsx)
   src?: string
+  // the same recording in VP9/WebM: smaller, used wherever it plays; src
+  // (H.264/MP4) stays as the fallback for Safari versions without WebM
+  webm?: string
   demo?: DemoKind | MindflowKind
   // the image's own aspect ratio (width / height)
   frame: number
@@ -155,12 +161,51 @@ const onCard = (x: number, y: number, w: number, h: number): [number, number, nu
   (w / cardCrop.w) * 100,
   (h / cardCrop.h) * 100,
 ]
-const carouselItems: {
+// Work shown on the home that lives on its own site: the card is a link that
+// opens the site in a new tab, with no case study or route here.
+type SiteId = "phbraga" | "maluroque"
+const sites: Record<SiteId, { href: string }> = {
+  phbraga: { href: "https://phbraga.com.br/" },
+  maluroque: { href: "https://maluroque.com.br/" },
+}
+
+// The PlayStation slide is the frame every desktop card follows: a 1440×939
+// screen drawn 2770×1807 at 450,690 of the 3668×3212 slide, 24 px corners.
+const SLIDE = { w: 3668, h: 3212, screen: [450, 690, 2770, 1807] as const, radius: 24 }
+const slideScreen: [number, number, number, number] = [
+  (SLIDE.screen[0] / SLIDE.w) * 100,
+  (SLIDE.screen[1] / SLIDE.h) * 100,
+  (SLIDE.screen[2] / SLIDE.w) * 100,
+  (SLIDE.screen[3] / SLIDE.h) * 100,
+]
+
+// Maria Luiza Roque: a real walkthrough of maluroque.com.br (post-its, the
+// dancing name, the passage to the other side, the notebook cards), recorded
+// at 1440×939 and encoded at 1600×1044, on the site's own cream (--creme-2).
+const maluVideo: ScreenVideo = {
+  src: vidMaluMp4,
+  webm: vidMaluWebm,
+  frame: SLIDE.w / SLIDE.h,
+  rect: slideScreen,
+  crop: [0, 0, 1600, 1044],
+  size: [1600, 1044],
+  radius: SLIDE.radius / SLIDE.screen[2],
+}
+
+type CarouselItem = {
   img: string
-  project: ProjectId
   bg?: string
   video?: ScreenVideo
-}[] = [
+} & ({ project: ProjectId; site?: never } | { site: SiteId; project?: never })
+
+const itemTitle = (item: CarouselItem) =>
+  item.site ? t.home.sites[item.site].title : projects[item.project].title
+const itemAlt = (item: CarouselItem) =>
+  item.site
+    ? t.alt(t.home.sites[item.site].title, t.home.sites[item.site].subtitle)
+    : t.alt(projects[item.project].title, projects[item.project].subtitle)
+
+const carouselItems: CarouselItem[] = [
   { img: imgC2, project: "decolar", bg: "#F4F5F0" },
   { img: imgC3, project: "decolar" },
   { img: imgC4, project: "decolar", bg: "#F4F5F0" },
@@ -180,6 +225,9 @@ const carouselItems: {
   },
   { img: imgC0, project: "playstation", bg: "#0B0C10" },
   { img: imgC1, project: "playstation" },
+  // the real home of phbraga.com.br over an editorial photograph made for it
+  { img: imgPedroC1, site: "phbraga" },
+  { img: imgMaluC1, site: "maluroque", bg: "#F4EDDB", video: maluVideo },
   { img: imgC5, project: "soundroom", bg: "#0B0C10" },
 ]
 
@@ -387,6 +435,16 @@ const videoBus = {
   },
 }
 
+// VP9/WebM where the browser plays it, H.264/MP4 everywhere else
+let webmOk: boolean | undefined
+const videoSource = (v: ScreenVideo) => {
+  if (v.webm) {
+    webmOk ??= document.createElement("video").canPlayType('video/webm; codecs="vp9"') === "probably"
+    if (webmOk) return v.webm
+  }
+  return v.src
+}
+
 function MockupVideo({
   video,
   fit,
@@ -519,7 +577,7 @@ function MockupVideo({
           ) : (
           <video
             ref={ref}
-            src={armed ? video.src : undefined}
+            src={armed ? videoSource(video) : undefined}
             muted
             loop
             playsInline
@@ -557,11 +615,11 @@ const footerLinks = [
 // being flown and which image it shows.
 type FlightOrigin = { rect: DOMRect; img: string }
 
-type EnterPhase = "wait" | "run" | "fast"
+type EnterPhase = "wait" | "run"
 
-const ENTERED_KEY = "portfolio:home-entered"
-// Safety net: never keep the page hidden longer than this waiting on assets.
-const ENTER_GATE_TIMEOUT_MS = 1000
+// Safety net: never keep the page hidden longer than this waiting on the font
+// and the first image. The entrance must never read as a loading screen.
+const ENTER_GATE_TIMEOUT_MS = 700
 // Fallback open/close for the project overlay (mobile, direct links, browser
 // back): a quick scale + fade.
 const TRANSITION_MS = 200
@@ -583,22 +641,6 @@ const FLIGHT_EASE = "cubic-bezier(0.6, 0, 0.2, 1)"
 // When the incoming text starts fading in, relative to the flight's start.
 const FLIGHT_TEXT_IN_MS = 300
 
-function hasEnteredThisSession() {
-  try {
-    return sessionStorage.getItem(ENTERED_KEY) === "1"
-  } catch {
-    return false
-  }
-}
-
-function markEnteredThisSession() {
-  try {
-    sessionStorage.setItem(ENTERED_KEY, "1")
-  } catch {
-    /* storage unavailable — animation just replays next visit */
-  }
-}
-
 // Index of the visual line each hero word sits on (0, 1, 2…).
 function measureHeroLines(root: HTMLElement | null): number[] {
   if (!root) return []
@@ -616,16 +658,17 @@ function measureHeroLines(root: HTMLElement | null): number[] {
 }
 
 // Holds the Home in its hidden "from" state until the font and the first
-// panel image are ready (or ~1s passes), so the panel never animates empty and
-// the image never "jumps" in afterwards. Full sequence plays once per session.
-function useHomeEntrance(heroRef: RefObject<HTMLElement | null>, hold: boolean) {
+// panel image are ready (or 0.7 s passes), so the panel never fades in empty
+// and the image never "jumps" in afterwards. Then the text on the left and the
+// image on the right fade in (index.css, "Entrada da Home"). It plays on every
+// full load or reload; the Home stays mounted while projects and the About
+// open over it, so ordinary navigation never replays it.
+function useHomeEntrance(heroRef: RefObject<HTMLElement | null>) {
   const [phase, setPhase] = useState<EnterPhase>("wait")
   const [lines, setLines] = useState<number[]>([])
 
   useEffect(() => {
-    if (hold) return
     let cancelled = false
-    const seen = hasEnteredThisSession()
 
     const fontReady = Promise.all([
       document.fonts?.load('400 16px "PP Neue Montreal"'),
@@ -650,14 +693,13 @@ function useHomeEntrance(heroRef: RefObject<HTMLElement | null>, hold: boolean) 
     Promise.race([Promise.all([fontReady, imageReady]), timeout]).then(() => {
       if (cancelled) return
       setLines(measureHeroLines(heroRef.current))
-      setPhase(seen ? "fast" : "run")
-      markEnteredThisSession()
+      setPhase("run")
     })
 
     return () => {
       cancelled = true
     }
-  }, [heroRef, hold])
+  }, [heroRef])
 
   return { phase, lines }
 }
@@ -668,12 +710,9 @@ function HomePage({
   isActive,
   chromeVisible,
   panelHidden,
-  holdEntrance,
 }: {
   onOpenProject: (id: ProjectId, origin?: FlightOrigin) => void
   onOpenAbout: () => void
-  // the intro is still on screen: keep everything in its "before" state
-  holdEntrance: boolean
   isActive: boolean
   // hero, footer and image counter — faded out while a project is open
   chromeVisible: boolean
@@ -690,7 +729,7 @@ function HomePage({
   useEffect(() => setReach((r) => Math.max(r, idx + 2)), [idx])
   const isNear = (i: number) => i <= reach || Math.abs(i - idx) <= 1
   const heroRef = useRef<HTMLHeadingElement>(null)
-  const { phase, lines } = useHomeEntrance(heroRef, holdEntrance)
+  const { phase, lines } = useHomeEntrance(heroRef)
   const hasHover = useHasHover()
   const isDesktop = useIsDesktop()
   // Synchronous lock (not state) so a burst of wheel events arriving in the
@@ -750,8 +789,11 @@ function HomePage({
   }, [isDesktop, isActive, goTo])
 
   const activeProject = carouselItems[idx].project
+  const activeSite = carouselItems[idx].site
 
   const openActive = () => {
+    // a site card is a real link (the <a> over the panel) and opens itself
+    if (!activeProject) return
     const rect = panelRef.current?.getBoundingClientRect()
     onOpenProject(
       activeProject,
@@ -859,7 +901,7 @@ function HomePage({
                     // srcset before src, or some browsers start fetching the original
                     {...responsive(item.img)}
                     src={item.img}
-                    alt={t.alt(projects[item.project].title, projects[item.project].subtitle)}
+                    alt={itemAlt(item)}
                     loading={i === 0 ? "eager" : "lazy"}
                     decoding="async"
                     fetchPriority={i === idx || i === 0 ? "high" : "low"}
@@ -880,6 +922,19 @@ function HomePage({
               )
             })}
           </div>
+          {/* a site card leaves the portfolio: the whole frame is a real link
+              to it (new tab), so the cursor turns into the external-link dot */}
+          {activeSite && (
+            <a
+              href={sites[activeSite].href}
+              target="_blank"
+              rel="noopener"
+              aria-label={t.home.visit(t.home.sites[activeSite].title)}
+              className="absolute inset-0 z-[1] rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--link-hover)]"
+              style={{ cursor: hasHover ? "none" : "pointer" }}
+              onClick={(e) => e.stopPropagation()}
+            />
+          )}
         </div>
       </div>
 
@@ -891,7 +946,7 @@ function HomePage({
             <button
               key={i}
               type="button"
-              aria-label={t.home.slide(projects[item.project].title, i + 1, carouselItems.length)}
+              aria-label={t.home.slide(itemTitle(item), i + 1, carouselItems.length)}
               aria-current={i === idx ? "true" : undefined}
               className="dot"
               style={
@@ -912,39 +967,63 @@ function HomePage({
       {/* Phones: one column. iPhone Duo / tablets (640–1023px): two columns,
           so a whole row of work fits on the folded and unfolded screens. */}
       <div className="panel-media home-gallery safe-x flex flex-col gap-4 px-4 pt-10 pb-2 sm:grid sm:grid-cols-2 [@media(max-height:560px)]:pt-4 lg:hidden">
-        {carouselItems.map((item, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={t.home.open(projects[item.project].title)}
-            data-pointer="invert"
-            className="relative block aspect-[4/3] w-full overflow-hidden rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-hover)]"
-            style={{
-              backgroundColor: item.bg,
-              cursor: hasHover ? "none" : "pointer",
-            }}
-            onClick={() => onOpenProject(item.project)}
-          >
-            <img
-              // srcset before src, or some browsers start fetching the original
-              {...responsive(item.img)}
-              src={item.img}
-              alt={t.alt(projects[item.project].title, projects[item.project].subtitle)}
-              loading={i < 2 ? "eager" : "lazy"}
-              decoding="async"
-              className={`absolute inset-0 h-full w-full pointer-events-none select-none ${
-                item.bg ? "object-contain" : "object-cover"
-              }`}
-            />
-            {item.video && !isDesktop && (
-              <MockupVideo
-                video={item.video}
-                fit={item.bg ? "contain" : "cover"}
-                playing={isActive}
+        {carouselItems.map((item, i) => {
+          const cls =
+            "relative block aspect-[4/3] w-full overflow-hidden rounded-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--link-hover)]"
+          const style: CSSProperties = {
+            backgroundColor: item.bg,
+            cursor: hasHover ? "none" : "pointer",
+          }
+          const media = (
+            <>
+              <img
+                // srcset before src, or some browsers start fetching the original
+                {...responsive(item.img)}
+                src={item.img}
+                alt={itemAlt(item)}
+                loading={i < 2 ? "eager" : "lazy"}
+                decoding="async"
+                className={`absolute inset-0 h-full w-full pointer-events-none select-none ${
+                  item.bg ? "object-contain" : "object-cover"
+                }`}
               />
-            )}
-          </button>
-        ))}
+              {item.video && !isDesktop && (
+                <MockupVideo
+                  video={item.video}
+                  fit={item.bg ? "contain" : "cover"}
+                  playing={isActive}
+                />
+              )}
+            </>
+          )
+          // a site card is a link to that site (new tab); the rest open here
+          return item.site ? (
+            <a
+              key={i}
+              href={sites[item.site].href}
+              target="_blank"
+              rel="noopener"
+              aria-label={t.home.visit(itemTitle(item))}
+              data-pointer="invert"
+              className={cls}
+              style={style}
+            >
+              {media}
+            </a>
+          ) : (
+            <button
+              key={i}
+              type="button"
+              aria-label={t.home.open(itemTitle(item))}
+              data-pointer="invert"
+              className={cls}
+              style={style}
+              onClick={() => onOpenProject(item.project)}
+            >
+              {media}
+            </button>
+          )
+        })}
       </div>
 
       <nav
@@ -994,6 +1073,11 @@ function HomePage({
             }}
           >
             {projects[id].title} — {projects[id].subtitle}
+          </a>
+        ))}
+        {(Object.keys(sites) as SiteId[]).map((id) => (
+          <a key={id} href={sites[id].href} target="_blank" rel="noopener" tabIndex={-1}>
+            {t.home.sites[id].title} — {t.home.sites[id].subtitle}
           </a>
         ))}
       </nav>
@@ -1369,10 +1453,6 @@ function Flight({
 
 type Stage = "idle" | "opening" | "open" | "closing"
 
-// what the intro waits for (besides the fonts): the Home's images
-// The intro waits for the images seen first, not the whole carousel: the
-// rest load progressively as you browse (see the panel in HomePage).
-const introAssets = carouselItems.slice(0, 3).map((c) => c.img)
 
 export default function App() {
   const location = useLocation()
@@ -1382,10 +1462,6 @@ export default function App() {
   const aboutView = aboutViews[cleanPath] ?? null
   const reducedMotion = usePrefersReducedMotion()
   const isDesktop = useIsDesktop()
-
-  // Intro: first visit of the session only.
-  const [introOn, setIntroOn] = useState(() => !hasEnteredThisSession())
-  const [homeHeld, setHomeHeld] = useState(introOn)
 
   // About overlay: mounted while visible + during its fade out.
   const [aboutRendered, setAboutRendered] = useState<AboutView | null>(aboutView)
@@ -1551,8 +1627,7 @@ export default function App() {
         <HomePage
           onOpenProject={openProject}
           onOpenAbout={() => navigate("/about")}
-          holdEntrance={homeHeld}
-          isActive={!overlay && !aboutView && !introOn && stage === "idle"}
+          isActive={!overlay && !aboutView && stage === "idle"}
           chromeVisible={
             stage === "idle" || (stage === "closing" && homeChromeIn)
           }
@@ -1599,15 +1674,6 @@ export default function App() {
             onClose={() => navigate("/")}
           />
         </div>
-      )}
-
-      {introOn && (
-        <Intro
-          assets={introAssets}
-          reducedMotion={reducedMotion}
-          onReveal={() => setHomeHeld(false)}
-          onDone={() => setIntroOn(false)}
-        />
       )}
 
       {flight && (

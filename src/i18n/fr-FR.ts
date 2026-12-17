@@ -33,6 +33,11 @@ const frFR: Messages = {
     open: (title) => `Ouvrir ${title}`,
     profiles: "Profils",
     caseStudies: "Études de cas",
+    visit: (title) => `Visiter ${title} (s’ouvre dans un nouvel onglet)`,
+    sites: {
+      phbraga: { title: "Pedro Braga", subtitle: "Site portfolio d’architecture" },
+      maluroque: { title: "Maria Luiza Roque", subtitle: "Site de psychologue" },
+    },
   },
 
   alt: (title, subtitle) => `${title} — ${subtitle} par Gabriel Braga`,

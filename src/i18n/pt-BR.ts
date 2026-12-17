@@ -29,6 +29,11 @@ const ptBR: Messages = {
     open: (title) => `Abrir ${title}`,
     profiles: "Perfis",
     caseStudies: "Estudos de caso",
+    visit: (title) => `Visitar ${title} (abre em nova aba)`,
+    sites: {
+      phbraga: { title: "Pedro Braga", subtitle: "Site de portfólio de arquitetura" },
+      maluroque: { title: "Maria Luiza Roque", subtitle: "Site de psicóloga" },
+    },
   },
 
   alt: (title, subtitle) => `${title} — ${subtitle} por Gabriel Braga`,

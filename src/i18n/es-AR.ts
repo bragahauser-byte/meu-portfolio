@@ -31,6 +31,11 @@ const esAR: Messages = {
     open: (title) => `Abrir ${title}`,
     profiles: "Perfiles",
     caseStudies: "Casos de estudio",
+    visit: (title) => `Visitar ${title} (se abre en una pestaña nueva)`,
+    sites: {
+      phbraga: { title: "Pedro Braga", subtitle: "Sitio de portfolio de arquitectura" },
+      maluroque: { title: "Maria Luiza Roque", subtitle: "Sitio de psicóloga" },
+    },
   },
 
   alt: (title, subtitle) => `${title} — ${subtitle} por Gabriel Braga`,

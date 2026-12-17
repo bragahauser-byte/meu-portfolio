@@ -53,11 +53,6 @@ html, body, #root {
   /* Micro-interações e movimentos dentro da tela */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Deslocamentos da entrada (mobile usa valores menores, ver media query) */
-  --dy-hero: 16px;
-  --dy-media: 24px;
-  --dy-footer: 8px;
-
   /* ── Cor (sistema Apple) ── 3 tons principais + 2 de apoio + 1 destaque */
   --c-label:      #202124; /* primary — títulos, nome no hero, links do rodapé (15.1:1) */
   --c-body:       #34383D; /* body — parágrafos longos, corpo dos cases (11.1:1) */
@@ -76,14 +71,6 @@ html, body, #root {
      32px continuam iguais. */
   --home-img-w: 55.9375vw;
   --proj-col: clamp(310px, 20.3vw, 390px);
-}
-
-@media (max-width: 1023px) {
-  :root {
-    --dy-hero: 12px;
-    --dy-media: 16px;
-    --dy-footer: 6px;
-  }
 }
 
 /* ── Link hover: cor + linha crescendo por baixo do texto ─────────────────────
@@ -119,52 +106,40 @@ html, body, #root {
 .link-underline:focus-visible::after { transform: scaleX(1); }
 
 /* ── Entrada da Home ──────────────────────────────────────────────────────────
-   hierarquia manda a ordem: quem sou → trabalho → contatos.
-   Nada entra de longe: deslocamento curto + fade, sempre ease-out.
-   Só transform e opacity. Os @keyframes definem apenas o estado inicial
-   (`from`); o estado final é o próprio layout, e fill-mode `both` garante
-   que o conteúdo fique visível quando a animação termina ou é desativada.
+   Sem tela de carregamento: a página simplesmente aparece. Ref. richard.gs —
+   o texto à esquerda surge num fade com uma subida de poucos pixels, linha a
+   linha; a imagem à direita vem logo depois, só com fade. Curva expo-out,
+   tudo terminado em ~1,2 s. Só opacity e transform. Os @keyframes definem
+   apenas o estado inicial (`from`) e fill-mode `both` deixa o conteúdo
+   visível quando a animação termina ou é desligada.
 
-   data-enter no .home:
-     wait → fonte/imagem ainda carregando (elementos ficam em opacity 0)
-     run  → sequência completa (primeira visita da sessão)
-     fast → só um fade curto (visitas seguintes na mesma sessão)          */
-@keyframes hero-in   { from { opacity: 0; transform: translateY(var(--dy-hero)); } }
-@keyframes panel-in  { from { opacity: 0; transform: scale(0.98); } }
-@keyframes media-in  { from { opacity: 0; transform: translateY(var(--dy-media)) scale(0.97); } }
-@keyframes footer-in { from { opacity: 0; transform: translateY(var(--dy-footer)); } }
+   data-enter no .home (useHomeEntrance, em App.tsx):
+     wait → fonte e primeira imagem ainda chegando (no máximo 0,7 s)
+     run  → a entrada; vale a cada abertura ou recarga da página          */
+.home {
+  --ease-reveal: cubic-bezier(0.19, 1, 0.22, 1);
+}
+@keyframes hero-in   { from { opacity: 0; transform: translateY(8px); } }
 @keyframes fade-in   { from { opacity: 0; } }
 
 .home[data-enter='wait'] :is(.hero-word, .panel, .panel-media, .footer-link, .dots) {
   opacity: 0;
 }
 
-/* 1. Hero — 0ms, linha a linha (stagger 60ms), 500ms */
+/* 1. Texto — linha a linha, 50 ms entre elas */
 .home[data-enter='run'] .hero-word {
-  animation: hero-in 500ms var(--ease-enter) calc(var(--i, 0) * 60ms) both;
+  animation: hero-in 900ms var(--ease-reveal) calc(var(--i, 0) * 50ms) both;
 }
-/* 2. Painel — 100ms, sobrepõe o hero, 700ms */
-.home[data-enter='run'] .panel {
-  transform-origin: center;
-  animation: panel-in 700ms var(--ease-enter) 100ms both;
+/* 2. Imagem (painel no desktop, galeria no celular) — 250 ms depois, só fade */
+.home[data-enter='run'] :is(.panel, .home-gallery) {
+  animation: fade-in 1100ms var(--ease-reveal) 250ms both;
 }
-/* 3. Imagem dentro do painel — 350ms (pai → filho), 700ms */
-.home[data-enter='run'] .panel-media {
-  animation: media-in 700ms var(--ease-enter) 350ms both;
-}
-/* 4. Rodapé — 600ms, por último e mais discreto, stagger 60ms, 400ms */
+/* 3. Rodapé e contador — por último, juntos com a imagem */
 .home[data-enter='run'] .footer-link {
-  animation: footer-in 400ms var(--ease-enter) calc(600ms + var(--i, 0) * 60ms) both;
+  animation: fade-in 900ms var(--ease-reveal) calc(300ms + var(--i, 0) * 40ms) both;
 }
-
-/* 5. Contador de imagens — junto com o rodapé, só fade */
 .home[data-enter='run'] .dots {
-  animation: fade-in 400ms var(--ease-enter) 600ms both;
-}
-
-/* Visitas seguintes: fade curto, sem deslocamento */
-.home[data-enter='fast'] :is(.hero-word, .panel, .panel-media, .footer-link, .dots) {
-  animation: fade-in 200ms linear both;
+  animation: fade-in 900ms var(--ease-reveal) 350ms both;
 }
 
 /* ── Home ↔ projeto ───────────────────────────────────────────────────────────
@@ -182,7 +157,7 @@ html, body, #root {
 /* Acessibilidade: sem movimento (nem translate nem scale), só fade simples de
    300ms, sem delays, linear. Reduzir movimento não esconde conteúdo. */
 @media (prefers-reduced-motion: reduce) {
-  .home[data-enter] :is(.hero-word, .panel, .panel-media, .footer-link, .dots) {
+  .home[data-enter] :is(.hero-word, .panel, .home-gallery, .footer-link, .dots) {
     animation: fade-in 300ms linear 0ms both !important;
   }
   .link-underline,

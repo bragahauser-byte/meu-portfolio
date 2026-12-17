@@ -34,6 +34,12 @@ const en = {
     open: (title: string) => `Open ${title}`,
     profiles: "Profiles",
     caseStudies: "Case studies",
+    // home cards that open another site (a new tab), not a case study here
+    visit: (title: string) => `Visit ${title} (opens in a new tab)`,
+    sites: {
+      phbraga: { title: "Pedro Braga", subtitle: "Architecture portfolio website" },
+      maluroque: { title: "Maria Luiza Roque", subtitle: "Psychologist website" },
+    },
   },
 
   // image descriptions: "<title> — <subtitle> by Gabriel Braga[, image i of n]"
