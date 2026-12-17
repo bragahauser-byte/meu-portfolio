@@ -196,20 +196,28 @@ type Demo = { loop: number; rest: number; nodes: N[]; bg?: string; round?: boole
 // The ring itself stays still; what moves is the colour inside it — the Mood
 // Meter's red-magenta, purple, blue, aqua and green, as a long diagonal band
 // (there and back again, so it repeats seamlessly) sliding through the ring.
+// Each pair of neighbours has a hand-mixed middle tone, so pink → purple →
+// blue → aqua → green melt into each other instead of crossing through grey.
 // `stroke` is the ring's width in % of its radius; `periods` per loop.
-const RING = ["#FF3D6E", "#7A3CFF", "#2F5BFF", "#12A7B6", "#3CC45A", "#12A7B6", "#2F5BFF", "#7A3CFF", "#FF3D6E"]
+const RING_HALF = ["#FF3D6E", "#D93CB0", "#A93CE6", "#7A3CFF", "#5548FF", "#2F5BFF", "#1F82DA", "#12A7B6", "#25B988", "#3CC45A"]
+const RING = [...RING_HALF, ...RING_HALF.slice(0, -1).reverse()]
 function flowRing(box: CSSProperties, stroke: number, L: number, periods: number, frames?: F[]): N {
   const ring = `radial-gradient(farthest-side, transparent ${100 - stroke - 0.8}%, #000 ${100 - stroke}%)`
-  const P = 48 // one period of the band, in % of the gradient line
-  const band = `repeating-linear-gradient(135deg, ${RING.map((c, i) => `${c} ${(i * P) / 8}%`).join(", ")})`
+  // The band is 6× the ring and starts with 4 rings of it up and to the left,
+  // so after sliding `periods` × P% of its own size (2.88 rings for 2) it still
+  // covers the whole ring: nothing is ever uncovered at the end of the loop.
+  // One period (P% of the gradient line) = 1.44 rings, as before.
+  const P = 24
+  const n = RING.length - 1
+  const band = `repeating-linear-gradient(135deg, ${RING.map((c, i) => `${c} ${((i * P) / n).toFixed(3)}%`).join(", ")})`
   return {
     style: { ...box, borderRadius: "9999px", overflow: "hidden", WebkitMaskImage: ring, maskImage: ring },
     frames,
     kids: [
       {
-        // 3× the ring, so the band always covers it; one period along the 135°
-        // line is P% of its own size on both axes
-        style: { position: "absolute", left: "-200%", top: "-200%", width: "300%", height: "300%", background: band },
+        // one period along the 135° line is P% of its own size on both axes,
+        // so moving a whole number of periods loops without a seam
+        style: { position: "absolute", left: "-400%", top: "-400%", width: "600%", height: "600%", background: band },
         frames: [at(0, { transform: "translate(0%, 0%)" }), at(L, { transform: `translate(${P * periods}%, ${P * periods}%)` })],
       },
     ],
@@ -581,14 +589,24 @@ const task: Demo = (() => {
 
 // ── icons: one at a time lights up ───────────────────────────────────────────
 // The spark of the reference: near-white lilac at the top, most saturated at
-// the middle (blue, or red-pink on every other one), then a sharp step down to
-// a dimmer — but still clearly visible on the #131313 slide — tone below.
+// the middle (in turn blue, red-pink, yellow and green: the four quadrants of
+// the Mood Meter), then a sharp step down to a dimmer — but still clearly
+// visible on the #131313 slide — tone below.
 const SPARK = {
   blue: [[0, "#FBF2FF", 1], [0.18, "#E4CCFF", 1], [0.32, "#B99EFF", 1], [0.44, "#79A6FF", 1], [0.5, "#3D96FF", 1], [0.52, "#3474DC", 0.66], [0.75, "#2A5DB8", 0.54], [1, "#244E9E", 0.46]],
   magenta: [[0, "#FFF2F8", 1], [0.18, "#F9CCEA", 1], [0.32, "#EBA1DC", 1], [0.44, "#FF7898", 1], [0.5, "#FF5468", 1], [0.52, "#D84A5E", 0.66], [0.75, "#B73E52", 0.54], [1, "#983447", 0.46]],
+  yellow: [[0, "#FFFBEF", 1], [0.18, "#FFF0C9", 1], [0.32, "#FFDF94", 1], [0.44, "#FFC955", 1], [0.5, "#FFB531", 1], [0.52, "#D99A2A", 0.66], [0.75, "#B88124", 0.54], [1, "#976A1E", 0.46]],
+  green: [[0, "#F1FFF5", 1], [0.18, "#CDF5DA", 1], [0.32, "#A0E9BC", 1], [0.44, "#5FD993", 1], [0.5, "#3CC45A", 1], [0.52, "#35A852", 0.66], [0.75, "#2D8E46", 0.54], [1, "#25743B", 0.46]],
 } as const
+type Tone = keyof typeof SPARK
+const TONES: Tone[] = ["blue", "magenta", "yellow", "green"]
 // a faint halo in the spark's top colour, so it reads on the grey slide
-const SPARK_GLOW = { blue: "rgba(160,150,255,0.45)", magenta: "rgba(255,140,190,0.45)" } as const
+const SPARK_GLOW: Record<Tone, string> = {
+  blue: "rgba(160,150,255,0.45)",
+  magenta: "rgba(255,140,190,0.45)",
+  yellow: "rgba(255,215,130,0.45)",
+  green: "rgba(140,230,170,0.45)",
+}
 
 const icons: Demo = (() => {
   const STEP = 1500
@@ -611,7 +629,7 @@ const icons: Demo = (() => {
     if (k < 0) return { style: slide(cx - 22, cy - 22, 44, 44), svg: gray }
     const t = k * STEP
     const id = `mf-spark-${name}`
-    const tone = k % 2 ? "magenta" : "blue"
+    const tone = TONES[k % TONES.length]
     const stops = SPARK[tone]
     const lit = svg(
       paths,
