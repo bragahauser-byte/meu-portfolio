@@ -518,8 +518,19 @@ function MockupVideo({
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    if (shouldPlay) el.play().catch(() => undefined)
-    else if (!el.paused) el.pause()
+    if (!shouldPlay) {
+      if (!el.paused) el.pause()
+      return
+    }
+    // start only with enough buffered to play through: starting on the first
+    // bytes made the long recordings freeze for a moment in their first seconds
+    if (el.readyState >= 4) {
+      el.play().catch(() => undefined)
+      return
+    }
+    const go = () => el.play().catch(() => undefined)
+    el.addEventListener("canplaythrough", go, { once: true })
+    return () => el.removeEventListener("canplaythrough", go)
   }, [shouldPlay])
 
   // pause while the tab is hidden

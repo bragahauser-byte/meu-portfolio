@@ -38,10 +38,14 @@ function modeAt(el: Element | null): { mode: Mode; invert: boolean } {
 
 export default function SiteCursor() {
   const ref = useRef<HTMLDivElement>(null)
+  // the red ↗ lives in its own layer: the main layer turns into
+  // mix-blend-mode: difference over the cards, and the arrow must stay red
+  const extRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const el = ref.current
-    if (!el) return
+    const ext = extRef.current
+    if (!el || !ext) return
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)")
     const root = document.documentElement
     let target: Element | null = null
@@ -51,9 +55,9 @@ export default function SiteCursor() {
 
     const paint = () => {
       raf = 0
-      el.style.transform = `translate3d(${x}px, ${y}px, 0)`
+      el.style.transform = ext.style.transform = `translate3d(${x}px, ${y}px, 0)`
       const { mode, invert } = modeAt(target)
-      if (el.dataset.mode !== mode) el.dataset.mode = mode
+      if (el.dataset.mode !== mode) el.dataset.mode = ext.dataset.mode = mode
       const inv = String(invert)
       if (el.dataset.invert !== inv) el.dataset.invert = inv
     }
@@ -62,13 +66,13 @@ export default function SiteCursor() {
     }
     const move = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") {
-        el.dataset.on = "false"
+        el.dataset.on = ext.dataset.on = "false"
         return
       }
       x = e.clientX
       y = e.clientY
       target = e.target as Element | null
-      el.dataset.on = "true"
+      el.dataset.on = ext.dataset.on = "true"
       queue()
     }
     // things under a still pointer can change (a 3D object slides in, a page
@@ -78,7 +82,7 @@ export default function SiteCursor() {
       target = document.elementFromPoint(x, y)
       queue()
     }
-    const leave = () => (el.dataset.on = "false")
+    const leave = () => (el.dataset.on = ext.dataset.on = "false")
     const sync = () => root.classList.toggle("site-cursor", fine.matches)
 
     sync()
@@ -105,6 +109,7 @@ export default function SiteCursor() {
   }, [])
 
   return (
+    <>
     <div ref={ref} className="site-cursor-el" data-mode="arrow" data-invert="false" data-on="false" aria-hidden="true">
       {/* arrow: tip on the pointer */}
       <svg className="sc-arrow" width="22" height="22" viewBox="0 0 22 22">
@@ -112,14 +117,17 @@ export default function SiteCursor() {
       </svg>
       {/* dot: centred on the pointer */}
       <span className="sc-dot" />
-      {/* ↗ for links that leave the site */}
-      <svg className="sc-ext" width="14" height="14" viewBox="0 0 14 14" fill="none">
-        <path d="M2 12 L12 2 M4.5 2 H12 V9.5" stroke="var(--link-hover)" strokeWidth="2" strokeLinecap="square" />
-      </svg>
       {/* close: same X as before */}
       <svg className="sc-close" width="22" height="22" viewBox="0 0 22 22" fill="none">
         <path d="M3 3L19 19M19 3L3 19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
     </div>
+    {/* ↗ for links that leave the site: never inverted, always red */}
+    <div ref={extRef} className="site-cursor-el" data-mode="arrow" data-invert="false" data-on="false" aria-hidden="true">
+      <svg className="sc-ext" width="14" height="14" viewBox="0 0 14 14" fill="none">
+        <path d="M2 12 L12 2 M4.5 2 H12 V9.5" stroke="var(--link-hover)" strokeWidth="2" strokeLinecap="square" />
+      </svg>
+    </div>
+    </>
   )
 }
