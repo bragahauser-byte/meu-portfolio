@@ -144,7 +144,8 @@ const mindflowSlide = (demo: MindflowKind): ScreenVideo => ({
 // "bg" marks a mockup slide with a flat background: the mobile gallery shows
 // these whole (object-contain, blending into bg) instead of cropping them.
 // Full-bleed photos have no bg and are always object-cover.
-// Order on the home: Decolar, Mindflow, São Paulo Metro, PlayStation, Soundroom.
+// Order on the home: Decolar, São Paulo Metro, Maria Luiza Roque (site),
+// Mindflow, Pedro Braga (site), PlayStation, Soundroom.
 // The two phone walkthroughs use their project's first slide (one 393×852
 // phone on the 1834×1606 slide) cropped around its centre, so the phone shows
 // a little larger (CARD_ZOOM) than on the project page.
@@ -210,24 +211,24 @@ const carouselItems: CarouselItem[] = [
   { img: imgC3, project: "decolar" },
   { img: imgC4, project: "decolar", bg: "#F4F5F0" },
   {
-    img: imgMfC1,
-    project: "mindflow",
-    bg: "#131313",
-    // the Mood Meter demo covers the whole slide
-    video: { ...mindflowSlide("mf-mood"), frame: cardCrop.w / cardCrop.h, rect: onCard(0, 0, 1834, 1606) },
-  },
-  {
     img: imgMtC1,
     project: "metro",
     bg: "#EBEBEB",
     // the phone screen of the slide: 393×852 at 720,377 (of 1834×1606)
     video: { ...metroVideo, frame: cardCrop.w / cardCrop.h, rect: onCard(720, 377, 393, 852) },
   },
-  { img: imgC0, project: "playstation", bg: "#0B0C10" },
-  { img: imgC1, project: "playstation" },
+  { img: imgMaluC1, site: "maluroque", bg: "#F4EDDB", video: maluVideo },
+  {
+    img: imgMfC1,
+    project: "mindflow",
+    bg: "#131313",
+    // the Mood Meter demo covers the whole slide
+    video: { ...mindflowSlide("mf-mood"), frame: cardCrop.w / cardCrop.h, rect: onCard(0, 0, 1834, 1606) },
+  },
   // the real home of phbraga.com.br over an editorial photograph made for it
   { img: imgPedroC1, site: "phbraga" },
-  { img: imgMaluC1, site: "maluroque", bg: "#F4EDDB", video: maluVideo },
+  { img: imgC0, project: "playstation", bg: "#0B0C10" },
+  { img: imgC1, project: "playstation" },
   { img: imgC5, project: "soundroom", bg: "#0B0C10" },
 ]
 
