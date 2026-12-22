@@ -3,8 +3,9 @@
 //   ticket — Home → tap Bilhete → 01.1 Ticket QR Code → validation → 01.2
 //            Access approved → Home, where the balance rolls from R$ 209,24
 //            to R$ 203,84 (one R$ 5,40 fare). 17 s loop.
-//   routes — Home → tap Rotas (the trip planner's own entry, where Transferir
-//            saldo used to be) → 04.3 Planejar viagem → tap ← → Home. 11 s loop.
+//   routes — Home → tap Rotas → 04.1 Mapa — Rede (routes start on the map:
+//            search, pick a station, "Rotas até aqui") → tap × → Home, as in
+//            the Figma prototype. 11 s loop.
 // The pointer is the portfolio's own cursor (src/cursor.tsx): an arrow at
 // rest that becomes a dot over what can be tapped, with a short press and a
 // faint ring on click. Screens fade through white instead of cross-fading
@@ -20,7 +21,7 @@ import imgOlho209 from "@/imports/Metro/demo/olho-209.webp"
 import imgOlho203 from "@/imports/Metro/demo/olho-203.webp"
 import imgBilhete from "@/imports/Metro/demo/bilhete.webp"
 import imgAprovado from "@/imports/Metro/demo/aprovado.webp"
-import imgRotas from "@/imports/Metro/demo/rotas.webp"
+import imgMapa from "@/imports/Metro/demo/mapa.webp" // 04.1 Mapa — Rede
 import imgValido41 from "@/imports/Metro/demo/valido-41.webp"
 import imgValido40 from "@/imports/Metro/demo/valido-40.webp"
 import imgValido39 from "@/imports/Metro/demo/valido-39.webp"
@@ -318,8 +319,8 @@ const ticket: Demo = (() => {
 // ── routes ───────────────────────────────────────────────────────────────────
 const routes: Demo = (() => {
   const L = 11000
-  const OPEN = 2240 // Home clears, 04.3 grows out of the Rotas block
-  const CLOSE = 6560 // 04.3 settles back as ← is tapped
+  const OPEN = 2240 // Home clears, 04.1 grows out of the Rotas block
+  const CLOSE = 6560 // 04.1 settles back as × is tapped
   const homeF = (d: number, rise: number, u = H): F[] => [
     f(0, 1, 0, 1, undefined, u),
     f(OPEN, 1, 0, 1, FADE, u),
@@ -334,13 +335,14 @@ const routes: Demo = (() => {
     {
       // grows from the Rotas block's centre on Home (196.5, 337)
       style: { ...fill, transformOrigin: `${(196.5 / W) * 100}% ${(337 / H) * 100}%` },
-      img: imgRotas,
+      img: imgMapa,
       frames: [f(0, 0, 0, 0.985), f(OPEN + 120, 0, 0, 0.985, OUT), f(OPEN + 820, 1, 0, 1), f(CLOSE, 1, 0, 1, FADE), f(CLOSE + 260, 0, 0, 0.985), f(L, 0, 0, 0.985)],
     },
-    // the pointer taps Rotas, reads the origin and the empty destination, then taps ←
+    // the pointer taps Rotas, looks over the network (the Lentidão chip, then
+    // the "Buscar estação" field), then taps ×
     cursor({
-      x: [[0, 236], [980, 236, MX], [1880, 197], [3450, 197, MX], [4400, 150], [5300, 150, MX], [6180, 28], [7000, 28, OUT], [7700, 44], [7700, 236], [L, 236]],
-      y: [[0, 560], [980, 560, MY], [1880, 337], [3450, 337, MY], [4400, 309], [5300, 309, MY], [6180, 86], [7000, 86, OUT], [7700, 128], [7700, 560], [L, 560]],
+      x: [[0, 236], [980, 236, MX], [1880, 197], [3450, 197, MX], [4300, 120], [5000, 120, MX], [5500, 160], [6180, 355], [7000, 355, OUT], [7700, 340], [7700, 236], [L, 236]],
+      y: [[0, 560], [980, 560, MY], [1880, 337], [3450, 337, MY], [4300, 142], [5000, 142, MY], [5500, 90], [6180, 86], [7000, 86, OUT], [7700, 128], [7700, 560], [L, 560]],
       show: [at(0, { opacity: 0 }), at(760, { opacity: 0 }, OUT), at(1020, { opacity: 1 }), at(7250, { opacity: 1 }, FADE), at(7650, { opacity: 0 }), at(L, { opacity: 0 })],
       ...clicks(click(1800, 2050, 3450, L), click(6100, 6400, 7050, L), 5000),
     }),

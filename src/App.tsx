@@ -324,7 +324,7 @@ const projects: Record<ProjectId, {
         frame: 1834 / 1606,
         rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
       },
-      // 04 · Home → Rotas (Planejar viagem) → Home, the phone at the same spot
+      // 04 · Home → Rotas (04.1 Mapa — Rede) → × → Home, the phone at the same spot
       3: {
         ...metroVideo,
         demo: "routes",
@@ -332,8 +332,9 @@ const projects: Record<ProjectId, {
         rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
       },
       // 05 · a real recording of the live map on a phone (393×852 at 3x,
-      // encoded at 786×1704): pinch and drag, search Luz, Esquemático |
-      // Geográfico, Rotas to Tatuapé, the route in Esquemático. The phone:
+      // encoded at 786×1704), with the same cursor as the demos (MetroDemo):
+      // zoom and drag, search Luz, Esquemático | Geográfico, Rotas até aqui,
+      // the route in Esquemático. The phone:
       // 550×1193 at 642,207.
       4: {
         src: vidMetroMp4,
