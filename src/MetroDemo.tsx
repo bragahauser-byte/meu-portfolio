@@ -333,15 +333,16 @@ const routes: Demo = (() => {
   const nodes: N[] = [
     ...home(homeF, [still(imgSaldo209)], [still(imgOlho209)]),
     {
-      // grows from the Rotas block's centre on Home (196.5, 337)
-      style: { ...fill, transformOrigin: `${(196.5 / W) * 100}% ${(337 / H) * 100}%` },
+      // grows from the Rotas block's centre on Home (319.5, 337): Rotas is the
+      // right block, Extrato the middle one
+      style: { ...fill, transformOrigin: `${(319.5 / W) * 100}% ${(337 / H) * 100}%` },
       img: imgMapa,
       frames: [f(0, 0, 0, 0.985), f(OPEN + 120, 0, 0, 0.985, OUT), f(OPEN + 820, 1, 0, 1), f(CLOSE, 1, 0, 1, FADE), f(CLOSE + 260, 0, 0, 0.985), f(L, 0, 0, 0.985)],
     },
     // the pointer taps Rotas, looks over the network (the Lentidão chip, then
     // the "Buscar estação" field), then taps ×
     cursor({
-      x: [[0, 236], [980, 236, MX], [1880, 197], [3450, 197, MX], [4300, 120], [5000, 120, MX], [5500, 160], [6180, 355], [7000, 355, OUT], [7700, 340], [7700, 236], [L, 236]],
+      x: [[0, 236], [980, 236, MX], [1880, 320], [3450, 320, MX], [4300, 120], [5000, 120, MX], [5500, 160], [6180, 355], [7000, 355, OUT], [7700, 340], [7700, 236], [L, 236]],
       y: [[0, 560], [980, 560, MY], [1880, 337], [3450, 337, MY], [4300, 142], [5000, 142, MY], [5500, 90], [6180, 86], [7000, 86, OUT], [7700, 128], [7700, 560], [L, 560]],
       show: [at(0, { opacity: 0 }), at(760, { opacity: 0 }, OUT), at(1020, { opacity: 1 }), at(7250, { opacity: 1 }, FADE), at(7650, { opacity: 0 }), at(L, { opacity: 0 })],
       ...clicks(click(1800, 2050, 3450, L), click(6100, 6400, 7050, L), 5000),

@@ -126,6 +126,19 @@ type ScreenVideo = {
 
 // The Metro walkthroughs are animated in code from the 393×852 screens
 // (src/MetroDemo.tsx), not recordings: crop and size are the screen itself.
+// The real recording of the live map on a phone (393×852 at 3x, encoded at
+// 786×1704), with the same cursor as the demos (MetroDemo): zoom and drag,
+// search Luz, Esquemático | Geográfico, Rotas até aqui, the route in
+// Esquemático. No footer in the recording; the screen keeps the Figma margins
+// (60 top, 16 sides, 40 bottom), on the same grey slide as 01/04, no frame.
+const metroMapVideo = {
+  src: vidMetroMp4,
+  webm: vidMetroWebm,
+  crop: [0, 0, 786, 1704] as [number, number, number, number],
+  size: [786, 1704] as [number, number],
+  radius: 32 / 393,
+}
+
 const metroVideo = {
   demo: "ticket" as DemoKind,
   crop: [0, 0, 393, 852] as [number, number, number, number],
@@ -216,8 +229,8 @@ const carouselItems: CarouselItem[] = [
     img: imgMtC1,
     project: "metro",
     bg: "#EBEBEB",
-    // the phone screen of the slide: 393×852 at 720,377 (of 1834×1606)
-    video: { ...metroVideo, frame: cardCrop.w / cardCrop.h, rect: onCard(720, 377, 393, 852) },
+    // the map recording on the phone screen of the slide: 393×852 at 720,377 (of 1834×1606)
+    video: { ...metroMapVideo, frame: cardCrop.w / cardCrop.h, rect: onCard(720, 377, 393, 852) },
   },
   { img: imgMaluC1, site: "maluroque", bg: "#F4EDDB", video: maluVideo },
   {
@@ -314,7 +327,9 @@ const projects: Record<ProjectId, {
     note: metroNote,
     // Two acts, ticket and top-up first, then the map, alternating scale and
     // background (one phone, three, a component up close), as Paravela does.
-    images: [imgMt1, imgMt2, imgMt3, imgMt4, imgMt5, imgMt6, imgMt7, imgMt8],
+    // map act: the three still screens (search, routes, trip details) first,
+    // then the live map working (the recording) below them
+    images: [imgMt1, imgMt2, imgMt3, imgMt4, imgMt6, imgMt5, imgMt7, imgMt8],
     // 02 · ticket: enlarged phone bleeding off the bottom
     positions: { 1: "top" },
     videos: {
@@ -331,21 +346,11 @@ const projects: Record<ProjectId, {
         frame: 1834 / 1606,
         rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
       },
-      // 05 · a real recording of the live map on a phone (393×852 at 3x,
-      // encoded at 786×1704), with the same cursor as the demos (MetroDemo):
-      // zoom and drag, search Luz, Esquemático | Geográfico, Rotas até aqui,
-      // the route in Esquemático (the footer note is left out of the recording;
-      // the map attribution stays, in one line). The phone is the same as on
-      // every phone video (393×852 at 720,377, 32 corners), with a thin frame,
-      // on the app's own geographic map, slightly darkened (05.png).
-      4: {
-        src: vidMetroMp4,
-        webm: vidMetroWebm,
+      // 06 · the live map recording (05.png), under the three still screens
+      5: {
+        ...metroMapVideo,
         frame: 1834 / 1606,
         rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
-        crop: [0, 0, 786, 1704],
-        size: [786, 1704],
-        radius: 32 / 393,
       },
     },
   },
