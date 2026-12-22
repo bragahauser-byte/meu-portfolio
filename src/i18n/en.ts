@@ -64,7 +64,7 @@ const en = {
   `São Paulo is a city in constant movement. With millions of people relying on public transportation every day, navigating the metro system should be as simple and seamless as possible.`,
   `Metro SP is a digital mobility concept designed to make everyday commuting more practical, accessible, and intuitive. The idea was to bring essential metro services together in one place, transforming the smartphone into a central tool for navigating the city.`,
   `Through a clean and user-friendly interface, the app allows users to plan routes, explore metro stations, check real-time service updates, and manage their tickets without relying on physical cards or paper tickets.`,
-  `One of its core features is the integration of QR Code ticketing, allowing passengers to access the metro directly through their smartphones. Users can also recharge their balance, manage payments, and keep track of their transactions in just a few steps.`,
+  `One of its core features is the integration of QR Code ticketing, allowing passengers to access the metro directly through their smartphones. Users can also top up their balance, manage payments, and keep track of their activity in just a few steps.`,
   `Beyond convenience, the project explores how thoughtful digital experiences can contribute to urban mobility. By reducing friction in everyday interactions, simplifying access to information, and bringing essential services together, Metro SP aims to make public transportation more efficient and approachable for everyone.`,
       ],
       // the note under the text: before + link + after, then the beta link

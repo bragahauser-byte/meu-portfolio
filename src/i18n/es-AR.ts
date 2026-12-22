@@ -58,8 +58,8 @@ const esAR: Messages = {
       paragraphs: [
         "São Paulo es una ciudad en movimiento constante. Con millones de personas que dependen del transporte público todos los días, moverse en metro debería ser lo más simple y fluido posible.",
         "Metro SP es un concepto de movilidad digital pensado para que los viajes de todos los días sean más prácticos, accesibles e intuitivos. La idea fue reunir los servicios esenciales del metro en un solo lugar y convertir el celular en la herramienta central para moverse por la ciudad.",
-        "Con una interfaz limpia y fácil de usar, la app permite planificar recorridos, explorar estaciones, consultar el estado del servicio en tiempo real y gestionar los boletos sin depender de tarjetas físicas ni de pasajes de papel.",
-        "Una de sus funciones principales es el boleto con código QR, que permite a los pasajeros entrar al metro directamente con el celular. También se puede cargar saldo, administrar pagos y seguir los movimientos en pocos pasos.",
+        "Con una interfaz limpia y fácil de usar, la app permite planificar rutas, explorar estaciones, consultar el estado del servicio en tiempo real y gestionar los boletos sin depender de tarjetas físicas ni de pasajes de papel.",
+        "Una de sus funciones principales es el boleto con código QR, que permite a los pasajeros entrar al metro directamente con el celular. También se puede recargar saldo, administrar pagos y ver la actividad en pocos pasos.",
         "Más allá de la comodidad, el proyecto explora cómo las experiencias digitales bien pensadas pueden aportar a la movilidad urbana. Al reducir fricciones en las interacciones cotidianas, simplificar el acceso a la información y reunir servicios esenciales, Metro SP busca que el transporte público sea más eficiente y accesible para todos.",
       ],
       note: {

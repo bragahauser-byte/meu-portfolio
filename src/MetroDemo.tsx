@@ -13,19 +13,64 @@
 // Screens are cut into horizontal bands (clip-path) along rows that are pure
 // white in the design, so a band can rise without showing a seam.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import imgHome from "@/imports/Metro/demo/home.webp" // balance erased: it lives in the windows below
-import imgHomeBilhete from "@/imports/Metro/demo/home-bilhete.webp"
-import imgSaldo209 from "@/imports/Metro/demo/saldo-209.webp"
-import imgSaldo203 from "@/imports/Metro/demo/saldo-203.webp"
-import imgOlho209 from "@/imports/Metro/demo/olho-209.webp"
-import imgOlho203 from "@/imports/Metro/demo/olho-203.webp"
-import imgBilhete from "@/imports/Metro/demo/bilhete.webp"
-import imgAprovado from "@/imports/Metro/demo/aprovado.webp"
-import imgMapa from "@/imports/Metro/demo/mapa.webp" // 04.1 Mapa — Rede
-import imgValido41 from "@/imports/Metro/demo/valido-41.webp"
-import imgValido40 from "@/imports/Metro/demo/valido-40.webp"
-import imgValido39 from "@/imports/Metro/demo/valido-39.webp"
-import imgValido38 from "@/imports/Metro/demo/valido-38.webp"
+import { locale } from "./i18n"
+import imgHomePt from "@/imports/Metro/demo/home.webp"
+import imgHomeBilhetePt from "@/imports/Metro/demo/home-bilhete.webp"
+import imgSaldo209Pt from "@/imports/Metro/demo/saldo-209.webp"
+import imgSaldo203Pt from "@/imports/Metro/demo/saldo-203.webp"
+import imgOlho209Pt from "@/imports/Metro/demo/olho-209.webp"
+import imgOlho203Pt from "@/imports/Metro/demo/olho-203.webp"
+import imgBilhetePt from "@/imports/Metro/demo/bilhete.webp"
+import imgAprovadoPt from "@/imports/Metro/demo/aprovado.webp"
+import imgMapaPt from "@/imports/Metro/demo/mapa.webp"
+import imgValido41Pt from "@/imports/Metro/demo/valido-41.webp"
+import imgValido40Pt from "@/imports/Metro/demo/valido-40.webp"
+import imgValido39Pt from "@/imports/Metro/demo/valido-39.webp"
+import imgValido38Pt from "@/imports/Metro/demo/valido-38.webp"
+import imgHomeEn from "@/imports/Metro/en/demo/home.webp"
+import imgHomeBilheteEn from "@/imports/Metro/en/demo/home-bilhete.webp"
+import imgSaldo209En from "@/imports/Metro/en/demo/saldo-209.webp"
+import imgSaldo203En from "@/imports/Metro/en/demo/saldo-203.webp"
+import imgOlho209En from "@/imports/Metro/en/demo/olho-209.webp"
+import imgOlho203En from "@/imports/Metro/en/demo/olho-203.webp"
+import imgBilheteEn from "@/imports/Metro/en/demo/bilhete.webp"
+import imgAprovadoEn from "@/imports/Metro/en/demo/aprovado.webp"
+import imgMapaEn from "@/imports/Metro/en/demo/mapa.webp"
+import imgValido41En from "@/imports/Metro/en/demo/valido-41.webp"
+import imgValido40En from "@/imports/Metro/en/demo/valido-40.webp"
+import imgValido39En from "@/imports/Metro/en/demo/valido-39.webp"
+import imgValido38En from "@/imports/Metro/en/demo/valido-38.webp"
+import imgHomeEs from "@/imports/Metro/es/demo/home.webp"
+import imgHomeBilheteEs from "@/imports/Metro/es/demo/home-bilhete.webp"
+import imgSaldo209Es from "@/imports/Metro/es/demo/saldo-209.webp"
+import imgSaldo203Es from "@/imports/Metro/es/demo/saldo-203.webp"
+import imgOlho209Es from "@/imports/Metro/es/demo/olho-209.webp"
+import imgOlho203Es from "@/imports/Metro/es/demo/olho-203.webp"
+import imgBilheteEs from "@/imports/Metro/es/demo/bilhete.webp"
+import imgAprovadoEs from "@/imports/Metro/es/demo/aprovado.webp"
+import imgMapaEs from "@/imports/Metro/es/demo/mapa.webp"
+import imgValido41Es from "@/imports/Metro/es/demo/valido-41.webp"
+import imgValido40Es from "@/imports/Metro/es/demo/valido-40.webp"
+import imgValido39Es from "@/imports/Metro/es/demo/valido-39.webp"
+import imgValido38Es from "@/imports/Metro/es/demo/valido-38.webp"
+// the screens speak the visitor's language, as the case's stills do (App.tsx):
+// Portuguese for pt-BR, Spanish (Argentina) for es-AR, English otherwise. The
+// Home keeps its balance erased (it lives in the saldo/olho windows below).
+const lang = locale === "pt-BR" ? 0 : locale === "es-AR" ? 2 : 1
+const pick = <T,>(pt: T, en: T, es: T): T => [pt, en, es][lang]
+const imgHome = pick(imgHomePt, imgHomeEn, imgHomeEs)
+const imgHomeBilhete = pick(imgHomeBilhetePt, imgHomeBilheteEn, imgHomeBilheteEs)
+const imgSaldo209 = pick(imgSaldo209Pt, imgSaldo209En, imgSaldo209Es)
+const imgSaldo203 = pick(imgSaldo203Pt, imgSaldo203En, imgSaldo203Es)
+const imgOlho209 = pick(imgOlho209Pt, imgOlho209En, imgOlho209Es)
+const imgOlho203 = pick(imgOlho203Pt, imgOlho203En, imgOlho203Es)
+const imgBilhete = pick(imgBilhetePt, imgBilheteEn, imgBilheteEs)
+const imgAprovado = pick(imgAprovadoPt, imgAprovadoEn, imgAprovadoEs)
+const imgMapa = pick(imgMapaPt, imgMapaEn, imgMapaEs)
+const imgValido41 = pick(imgValido41Pt, imgValido41En, imgValido41Es)
+const imgValido40 = pick(imgValido40Pt, imgValido40En, imgValido40Es)
+const imgValido39 = pick(imgValido39Pt, imgValido39En, imgValido39Es)
+const imgValido38 = pick(imgValido38Pt, imgValido38En, imgValido38Es)
 
 export type DemoKind = "ticket" | "routes"
 

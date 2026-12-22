@@ -75,15 +75,38 @@ const [imgMf1, imgMf3, imgMfC1, imgMf4, imgMf5, imgMf6, imgMf7, imgMf9] = mfPT
   : [imgMf1En, imgMf3En, imgMfC1En, imgMf4En, imgMf5En, imgMf6En, imgMf7En, imgMf9En]
 
 // ── São Paulo Metro detail ────────────────────────────────────────────────────
-import imgMt1 from "@/imports/Metro/01.webp"
+import imgMt1Pt from "@/imports/Metro/01.webp"
 import imgMtC1 from "@/imports/Metro/card-1.webp"
-import imgMt2 from "@/imports/Metro/02.webp"
-import imgMt3 from "@/imports/Metro/03.webp"
-import imgMt4 from "@/imports/Metro/04.webp"
+import imgMt2Pt from "@/imports/Metro/02.webp"
+import imgMt3Pt from "@/imports/Metro/03.webp"
+import imgMt4Pt from "@/imports/Metro/04.webp"
 import imgMt5 from "@/imports/Metro/05.webp"
-import imgMt6 from "@/imports/Metro/06.webp"
-import imgMt7 from "@/imports/Metro/07.webp"
-import imgMt8 from "@/imports/Metro/08.webp"
+import imgMt6Pt from "@/imports/Metro/06.webp"
+import imgMt7Pt from "@/imports/Metro/07.webp"
+import imgMt8Pt from "@/imports/Metro/08.webp"
+import imgMt1En from "@/imports/Metro/en/01.webp"
+import imgMt2En from "@/imports/Metro/en/02.webp"
+import imgMt3En from "@/imports/Metro/en/03.webp"
+import imgMt4En from "@/imports/Metro/en/04.webp"
+import imgMt6En from "@/imports/Metro/en/06.webp"
+import imgMt7En from "@/imports/Metro/en/07.webp"
+import imgMt8En from "@/imports/Metro/en/08.webp"
+import imgMt1Es from "@/imports/Metro/es/01.webp"
+import imgMt2Es from "@/imports/Metro/es/02.webp"
+import imgMt3Es from "@/imports/Metro/es/03.webp"
+import imgMt4Es from "@/imports/Metro/es/04.webp"
+import imgMt6Es from "@/imports/Metro/es/06.webp"
+import imgMt7Es from "@/imports/Metro/es/07.webp"
+import imgMt8Es from "@/imports/Metro/es/08.webp"
+// the app's screens in the visitor's language: Portuguese for pt-BR, Spanish
+// (Argentina) for es-AR, English for everything else (French included). The
+// map recording (05) and the home card are the live app, in Portuguese.
+const mtLang = locale === "pt-BR" ? "pt" : locale === "es-AR" ? "es" : "en"
+const [imgMt1, imgMt2, imgMt3, imgMt4, imgMt6, imgMt7, imgMt8] = {
+  pt: [imgMt1Pt, imgMt2Pt, imgMt3Pt, imgMt4Pt, imgMt6Pt, imgMt7Pt, imgMt8Pt],
+  en: [imgMt1En, imgMt2En, imgMt3En, imgMt4En, imgMt6En, imgMt7En, imgMt8En],
+  es: [imgMt1Es, imgMt2Es, imgMt3Es, imgMt4Es, imgMt6Es, imgMt7Es, imgMt8Es],
+}[mtLang]
 
 // ── Soundroom detail ──────────────────────────────────────────────────────────
 import imgSnd1 from "@/imports/Soundroom/01.webp"
