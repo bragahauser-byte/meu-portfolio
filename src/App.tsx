@@ -431,20 +431,40 @@ function usePrefersReducedMotion() {
 // stretched, because the cropped screen keeps the recording's proportions.
 // Only one recording plays at a time: the most visible one. Every
 // MockupVideo reports how much of it is on screen; the bus elects a leader.
+// On phones several short slides are fully on screen at once (two at ratio 1):
+// among the nearly as visible ones (within 0.15) the leader is the one nearest
+// the middle of the screen, re-elected while scrolling, so the recording the
+// visitor is looking at is the one that plays.
 const videoBus = {
   ratios: new Map<number, number>(),
+  els: new Map<number, HTMLElement>(),
   leader: -1,
   subs: new Set<() => void>(),
   next: 1,
-  set(id: number, r: number) {
-    if (r > 0) this.ratios.set(id, r)
-    else this.ratios.delete(id)
+  frame: 0,
+  set(id: number, r: number, el?: HTMLElement | null) {
+    if (r > 0) {
+      this.ratios.set(id, r)
+      if (el) this.els.set(id, el)
+    } else {
+      this.ratios.delete(id)
+      this.els.delete(id)
+    }
+    this.elect()
+  },
+  elect() {
+    let top = 0
+    this.ratios.forEach((v) => (top = Math.max(top, v)))
     let best = -1
-    let bestR = 0
+    let bestD = Infinity
+    const mid = window.innerHeight / 2
     this.ratios.forEach((v, k) => {
-      if (v > bestR + 0.001) {
+      if (v < top - 0.15) return
+      const r = this.els.get(k)?.getBoundingClientRect()
+      const d = r ? Math.abs(r.top + r.height / 2 - mid) : 0
+      if (d < bestD - 0.5) {
         best = k
-        bestR = v
+        bestD = d
       }
     })
     if (best !== this.leader) {
@@ -452,6 +472,18 @@ const videoBus = {
       this.subs.forEach((f) => f())
     }
   },
+  // scrolling (window or the case overlay) re-elects, once a frame, only
+  // while there is more than one candidate
+  onScroll() {
+    if (videoBus.ratios.size < 2 || videoBus.frame) return
+    videoBus.frame = requestAnimationFrame(() => {
+      videoBus.frame = 0
+      videoBus.elect()
+    })
+  },
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("scroll", videoBus.onScroll, { capture: true, passive: true })
 }
 
 // VP9/WebM where the browser plays it, H.264/MP4 everywhere else
@@ -530,7 +562,7 @@ function MockupVideo({
     if (near && playing) setArmed(true)
   }, [near, playing])
   useEffect(() => {
-    videoBus.set(idRef.current, playing && armed && inView ? ratio : 0)
+    videoBus.set(idRef.current, playing && armed && inView ? ratio : 0, boxRef.current)
   }, [playing, armed, inView, ratio])
   const shouldPlay = playing && inView && armed && !reduceMotion && leader === idRef.current
   useEffect(() => {
