@@ -333,7 +333,8 @@ const projects: Record<ProjectId, {
       },
       // 05 · a real recording of the live map on a phone (393×852 at 3x,
       // encoded at 786×1704): pinch and drag, search Luz, Esquemático |
-      // Geográfico, Rotas to Tatuapé. The phone: 550×1193 at 642,207.
+      // Geográfico, Rotas to Tatuapé, the route in Esquemático. The phone:
+      // 550×1193 at 642,207.
       4: {
         src: vidMetroMp4,
         webm: vidMetroWebm,
