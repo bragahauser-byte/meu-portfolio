@@ -231,9 +231,17 @@ const maluVideo: ScreenVideo = {
   radius: SLIDE.radius / SLIDE.screen[2],
 }
 
+// Which picture an image shows, and how much closer it is cropped than the
+// project's own slide: a home card made from a slide is the same picture.
+type Picture = { src: string; zoom: number }
+
 type CarouselItem = {
   img: string
   bg?: string
+  // the project slide this card shows, when its file is another export of it
+  slide?: Picture
+  // photographs have no bg: their average colour, used only while flying
+  tone?: string
   video?: ScreenVideo
 } & ({ project: ProjectId; site?: never } | { site: SiteId; project?: never })
 
@@ -245,13 +253,14 @@ const itemAlt = (item: CarouselItem) =>
     : t.alt(projects[item.project].title, projects[item.project].subtitle)
 
 const carouselItems: CarouselItem[] = [
-  { img: imgC2, project: "decolar", bg: "#F4F5F0" },
-  { img: imgC3, project: "decolar" },
-  { img: imgC4, project: "decolar", bg: "#F4F5F0" },
+  { img: imgC2, project: "decolar", bg: "#F4F5F0", slide: { src: imgDec2, zoom: 1 } },
+  { img: imgC3, project: "decolar", tone: "#99604A", slide: { src: imgDec5, zoom: 1 } },
+  { img: imgC4, project: "decolar", bg: "#F4F5F0", slide: { src: imgDec6, zoom: 1 } },
   {
     img: imgMtC1,
     project: "metro",
     bg: "#EBEBEB",
+    slide: { src: imgMt5, zoom: CARD_ZOOM },
     // the map recording on the phone screen of the slide: 393×852 at 720,377 (of 1834×1606)
     video: { ...metroMapVideo, frame: cardCrop.w / cardCrop.h, rect: onCard(720, 377, 393, 852) },
   },
@@ -260,15 +269,17 @@ const carouselItems: CarouselItem[] = [
     img: imgMfC1,
     project: "mindflow",
     bg: "#131313",
+    slide: { src: imgMf3, zoom: CARD_ZOOM },
     // the Mood Meter demo covers the whole slide
     video: { ...mindflowSlide("mf-mood"), frame: cardCrop.w / cardCrop.h, rect: onCard(0, 0, 1834, 1606) },
   },
   // the real home of phbraga.com.br over an editorial photograph made for it
   { img: imgPedroC1, site: "phbraga" },
   { img: imgC0, project: "playstation", bg: "#0B0C10" },
-  { img: imgC1, project: "playstation" },
-  { img: imgC5, project: "soundroom", bg: "#0B0C10" },
+  { img: imgC1, project: "playstation", tone: "#6C788C", slide: { src: imgPS2, zoom: 1 } },
+  { img: imgC5, project: "soundroom", bg: "#0B0C10", slide: { src: imgSnd1, zoom: 1 } },
 ]
+const cardPicture = (item: CarouselItem): Picture => item.slide ?? { src: item.img, zoom: 1 }
 
 // closes the Metro text, in grey, with its external links
 const ext = "text-secondary underline underline-offset-[3px] decoration-1 transition-colors hover:text-[var(--link-hover)] focus-visible:text-[var(--link-hover)]"
@@ -319,6 +330,8 @@ const projects: Record<ProjectId, {
   // shown after the paragraphs, e.g. a note with outside links
   note?: ReactNode
   images: string[]
+  // background of the first image: what the card opens onto when the pictures differ
+  tone: string
   // screen recordings layered on top of some images, by image index
   videos?: Record<number, ScreenVideo>
   // where the cover crop is anchored, by image index (default: center).
@@ -330,6 +343,7 @@ const projects: Record<ProjectId, {
     title: t.projects.decolar.title,
     subtitle: t.projects.decolar.subtitle,
     paragraphs: t.projects.decolar.paragraphs,
+    tone: "#E8E8E8",
     images: [
       imgDec1,
       imgDec2,
@@ -348,6 +362,7 @@ const projects: Record<ProjectId, {
     subtitle: t.projects.metro.subtitle,
     paragraphs: t.projects.metro.paragraphs,
     note: metroNote,
+    tone: "#EBEBEB",
     // Two acts, ticket and top-up first, then the map, alternating scale and
     // background (one phone, three, a component up close), as Paravela does.
     // map act: the three still screens (search, routes, trip details) first,
@@ -382,6 +397,7 @@ const projects: Record<ProjectId, {
     subtitle: t.projects.mindflow.subtitle,
     paragraphs: t.projects.mindflow.paragraphs,
     note: mindflowNote,
+    tone: "#131313",
     // Mood Meter → Home → navbar → adapted Homes → new task → complete a task
     // → history → icons → settings
     images: [imgMf3, imgMf1, imgMf2, imgMf4, imgMf5, imgMf6, imgMf7, imgMf8, imgMf9],
@@ -403,12 +419,14 @@ const projects: Record<ProjectId, {
     title: t.projects.playstation.title,
     subtitle: t.projects.playstation.subtitle,
     paragraphs: t.projects.playstation.paragraphs,
+    tone: "#0B0C10",
     images: [imgPS1, imgPS2, imgPS3, imgPS4, imgPS5, imgPS6],
   },
   soundroom: {
     title: t.projects.soundroom.title,
     subtitle: t.projects.soundroom.subtitle,
     paragraphs: t.projects.soundroom.paragraphs,
+    tone: "#0A0C10",
     images: [imgSnd1, imgSnd2, imgSnd3, imgSnd4, imgSnd5, imgSnd6],
   },
 }
@@ -702,8 +720,53 @@ const footerLinks = [
 ]
 
 // Where a desktop project transition starts: the on-screen box of the image
-// being flown and which image it shows.
-type FlightOrigin = { rect: DOMRect; img: string }
+// being flown, a still copy of what it shows and which picture that is.
+type FlightOrigin = { rect: DOMRect; layer: HTMLElement; picture: Picture }
+
+// A still copy of an image and whatever plays over it (recording or coded
+// demo), exactly as it looks right now, so taking off never jumps from the
+// frame on screen back to the poster underneath.
+function stillCopy(parts: Element[]): HTMLElement {
+  const layer = document.createElement("div")
+  layer.style.cssText = "position:absolute;inset:0"
+  for (const part of parts) {
+    const copy = part.cloneNode(true) as HTMLElement
+    copy.style.opacity = "1"
+    copy.style.transition = "none"
+    const from = [part, ...part.querySelectorAll("*")]
+    const to = [copy, ...copy.querySelectorAll("*")]
+    for (const a of part.getAnimations({ subtree: true })) {
+      const effect = a.effect as KeyframeEffect | null
+      const target = effect?.target
+      const twin = target && !effect.pseudoElement ? (to[from.indexOf(target)] as HTMLElement | undefined) : undefined
+      if (!effect || !target || !twin?.style) continue
+      const now = getComputedStyle(target)
+      for (const prop of new Set(effect.getKeyframes().flatMap((k) => Object.keys(k)))) {
+        if (["offset", "computedOffset", "easing", "composite"].includes(prop)) continue
+        const value = now[prop as keyof CSSStyleDeclaration]
+        if (typeof value === "string") twin.style.setProperty(prop.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()), value)
+      }
+    }
+    from.forEach((el, i) => {
+      if (el instanceof HTMLImageElement) (to[i] as HTMLImageElement).loading = "eager"
+      if (!(el instanceof HTMLVideoElement)) return
+      const still = document.createElement("canvas")
+      still.className = el.className
+      still.style.cssText = el.style.cssText
+      if (el.readyState >= 2) {
+        still.width = el.videoWidth
+        still.height = el.videoHeight
+        still.getContext("2d")?.drawImage(el, 0, 0)
+      }
+      to[i].replaceWith(still)
+    })
+    layer.append(copy)
+  }
+  return layer
+}
+
+// the home card on screen: its image and the recording or demo over it
+const homeCardParts = () => [...document.querySelectorAll("[data-home-panel] [data-active='true']")]
 
 type EnterPhase = "wait" | "run"
 
@@ -726,10 +789,19 @@ const SWAP_LOCK_MS = SWAP_OUT_MS + SWAP_IN_MS
 // Desktop home ↔ project: the card grows from the home frame to the project's
 // first image (its left edge travels right → left) while the text on the left
 // swaps with a short fade.
-const FLIGHT_MS = 520
+const FLIGHT_MS = 600
 const FLIGHT_EASE = "cubic-bezier(0.6, 0, 0.2, 1)"
 // When the incoming text starts fading in, relative to the flight's start.
-const FLIGHT_TEXT_IN_MS = 300
+const FLIGHT_TEXT_IN_MS = 280
+// Same picture on both sides: it simply grows; the landing copy settles over
+// it at the end. Different pictures: the first leaves, then the second comes
+// in together with the text — never one over the other.
+const FLIGHT_SETTLE_MS = 220
+const FLIGHT_OUT_MS = 220
+const FLIGHT_IN_DELAY_MS = 240
+const FLIGHT_IN_MS = 340
+// never hold the landing longer than this for an image still downloading
+const FLIGHT_IMAGE_WAIT_MS = 1500
 
 // Index of the visual line each hero word sits on (0, 1, 2…).
 function measureHeroLines(root: HTMLElement | null): number[] {
@@ -881,6 +953,23 @@ function HomePage({
   const activeProject = carouselItems[idx].project
   const activeSite = carouselItems[idx].site
 
+  // the project's first image is ready before its card is clicked
+  useEffect(() => {
+    if (!isDesktop || !isActive || !activeProject) return
+    const timer = window.setTimeout(() => {
+      const first = projects[activeProject].images[0]
+      const img = new Image()
+      img.fetchPriority = "low"
+      const set = responsive(first)
+      if (set.srcSet) {
+        img.sizes = set.sizes
+        img.srcset = set.srcSet
+      }
+      img.src = first
+    }, SWAP_LOCK_MS)
+    return () => window.clearTimeout(timer)
+  }, [isDesktop, isActive, activeProject])
+
   const openActive = () => {
     // a site card is a real link (the <a> over the panel) and opens itself
     if (!activeProject) return
@@ -888,13 +977,7 @@ function HomePage({
     onOpenProject(
       activeProject,
       rect
-        ? {
-            rect,
-            // the size this screen already has (srcset), not the original
-            img:
-              panelRef.current?.querySelector<HTMLImageElement>('img[data-active="true"]')?.currentSrc ||
-              carouselItems[idx].img,
-          }
+        ? { rect, layer: stillCopy(homeCardParts()), picture: cardPicture(carouselItems[idx]) }
         : undefined,
     )
   }
@@ -996,11 +1079,12 @@ function HomePage({
                     decoding="async"
                     fetchPriority={i === idx || i === 0 ? "high" : "low"}
                     data-active={i === idx}
+                    data-index={i}
                     className="absolute inset-0 h-full w-full object-cover pointer-events-none select-none"
                     style={fade}
                   />
                   {item.video && isDesktop && (
-                    <div className="absolute inset-0" style={fade}>
+                    <div className="absolute inset-0" data-active={i === idx} style={fade}>
                       <MockupVideo
                         video={item.video}
                         fit="cover"
@@ -1204,8 +1288,8 @@ function useStickyTop(ref: RefObject<HTMLElement | null>, margin = 32) {
 
 // The project image the visitor is mostly looking at — where the closing
 // flight takes off from.
-function mostVisibleProjectImage(root: HTMLElement): FlightOrigin | null {
-  let best: FlightOrigin | null = null
+function mostVisibleProjectImage(root: HTMLElement, id: ProjectId): FlightOrigin | null {
+  let best: HTMLImageElement | null = null
   let bestVisible = 0
   for (const img of root.querySelectorAll<HTMLImageElement>(
     "img[data-project-media]",
@@ -1215,10 +1299,16 @@ function mostVisibleProjectImage(root: HTMLElement): FlightOrigin | null {
       Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
     if (visible > bestVisible) {
       bestVisible = visible
-      best = { rect, img: img.currentSrc || img.src }
+      best = img
     }
   }
-  return best
+  if (!best) return null
+  const box = best.parentElement!
+  return {
+    rect: box.getBoundingClientRect(),
+    layer: stillCopy([...box.children]),
+    picture: { src: projects[id].images[Number(best.dataset.projectMedia)], zoom: 1 },
+  }
 }
 
 function ProjectPage({
@@ -1264,7 +1354,7 @@ function ProjectPage({
         const media = desktopMediaRef.current
         // offsetParent is null while the desktop layout is display:none
         onClose(
-          media?.offsetParent ? mostVisibleProjectImage(media) ?? undefined : undefined,
+          media?.offsetParent ? mostVisibleProjectImage(media, id) ?? undefined : undefined,
         )
       }}
     >
@@ -1439,77 +1529,114 @@ const projectToPath: Record<ProjectId, string> = {
 }
 
 // ── Home ↔ project flight (desktop) ──────────────────────────────────────────
-// A fixed copy of the image travels from where it is to where it lands: the
-// home frame grows into the project's first image (only its left edge moves,
-// right → left) and shrinks back on close. If the two pictures differ, the
-// landing one fades in over the last stretch so the hand-off is seamless.
+// A fixed frame travels from where the image is to where it lands: the home
+// frame grows into the project's first image (only its left edge moves,
+// right → left) and shrinks back on close. What happens inside depends on the
+// pictures. The same one on both sides is a shared element: it grows with the
+// frame, its crop included, and lands on its own copy. Two different ones are
+// never blended: the first fades into the background of the second, which
+// then fades in already at its final size and place, along with the text.
 type FlightKind = "open" | "close"
-
-function absoluteUrl(src: string) {
-  return new URL(src, window.location.href).href
-}
 
 function Flight({
   kind,
-  from,
-  fromImg,
+  project,
+  origin,
   onDone,
 }: {
   kind: FlightKind
-  from: DOMRect
-  fromImg: string
+  project: ProjectId
+  origin: FlightOrigin
   onDone: () => void
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
-  const toImgRef = useRef<HTMLImageElement>(null)
+  const outRef = useRef<HTMLDivElement>(null)
+  const inRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
     const box = boxRef.current
-    const toImgEl = toImgRef.current
+    const outgoing = outRef.current
+    const incoming = inRef.current
+    const panel = document.querySelector<HTMLElement>("[data-home-panel]")
     const landingImg =
       kind === "open"
         ? document.querySelector<HTMLImageElement>('img[data-project-media="0"]')
-        : document.querySelector<HTMLImageElement>(
-            '[data-home-panel] img[data-active="true"]',
-          )
-    const landingBox =
-      kind === "open"
-        ? landingImg?.parentElement
-        : document.querySelector<HTMLElement>("[data-home-panel]")
-    if (!box || !toImgEl || !landingImg || !landingBox) {
+        : panel?.querySelector<HTMLImageElement>('img[data-active="true"]')
+    const landingBox = kind === "open" ? landingImg?.parentElement : panel
+    if (!box || !outgoing || !incoming || !landingImg || !landingBox) {
       onDone()
       return
     }
 
+    const card = carouselItems[Number(landingImg.dataset.index ?? 0)]
+    const picture: Picture =
+      kind === "open" ? { src: projects[project].images[0], zoom: 1 } : cardPicture(card)
+    const same = picture.src === origin.picture.src
+    box.style.backgroundColor =
+      kind === "open" ? projects[project].tone : (card.bg ?? card.tone ?? "var(--c-media)")
+
+    const from = origin.rect
     const to = landingBox.getBoundingClientRect()
+    outgoing.replaceChildren(origin.layer)
+    incoming.replaceChildren(stillCopy(kind === "open" ? [...landingBox.children] : homeCardParts()))
+
     const rect = (r: DOMRect) => ({
       left: `${r.left}px`,
       top: `${r.top}px`,
       width: `${r.width}px`,
       height: `${r.height}px`,
     })
-    const move = box.animate([rect(from), rect(to)], {
-      duration: FLIGHT_MS,
-      easing: FLIGHT_EASE,
-      fill: "forwards",
-    })
+    const flying: KeyframeAnimationOptions = { duration: FLIGHT_MS, easing: FLIGHT_EASE, fill: "both" }
+    const move = box.animate([rect(from), rect(to)], flying)
     const anims = [move]
-
-    const landingSrc = landingImg.currentSrc || landingImg.src
-    if (absoluteUrl(landingSrc) !== absoluteUrl(fromImg)) {
-      toImgEl.src = landingSrc
+    if (same) {
+      const zoom = picture.zoom / origin.picture.zoom
+      if (zoom !== 1) {
+        anims.push(
+          outgoing.animate([{ transform: "scale(1)" }, { transform: `scale(${zoom})` }], flying),
+          incoming.animate([{ transform: `scale(${1 / zoom})` }, { transform: "scale(1)" }], flying),
+        )
+      }
+    } else {
+      // at its final size from the start: the frame opens onto it
+      incoming.style.minWidth = `${to.width}px`
       anims.push(
-        toImgEl.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: 240,
-          delay: FLIGHT_MS - 280,
-          easing: "linear",
+        outgoing.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: FLIGHT_OUT_MS,
+          easing: "ease-out",
           fill: "both",
         }),
       )
     }
 
-    move.onfinish = () => onDone()
-    return () => anims.forEach((a) => a.cancel())
+    // the landing image fades in only once it can be painted
+    let cancelled = false
+    const start = performance.now()
+    const ready = Promise.race([
+      Promise.all(
+        [landingImg, ...incoming.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)),
+      ),
+      new Promise((resolve) => setTimeout(resolve, FLIGHT_IMAGE_WAIT_MS)),
+    ])
+    ready.then(() => {
+      if (cancelled) return
+      const at = same ? FLIGHT_MS - FLIGHT_SETTLE_MS : FLIGHT_IN_DELAY_MS
+      const show = incoming.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: same ? FLIGHT_SETTLE_MS : FLIGHT_IN_MS,
+        delay: Math.max(0, at - (performance.now() - start)),
+        easing: same ? "linear" : "ease-out",
+        fill: "both",
+      })
+      anims.push(show)
+      Promise.all([move.finished, show.finished]).then(
+        () => !cancelled && onDone(),
+        () => undefined,
+      )
+    })
+    return () => {
+      cancelled = true
+      anims.forEach((a) => a.cancel())
+    }
     // runs once per flight; the parent remounts it (key) for a new one
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -1517,26 +1644,18 @@ function Flight({
   return (
     <div
       ref={boxRef}
+      data-flight={kind}
       aria-hidden="true"
-      className="pointer-events-none fixed z-40 overflow-hidden rounded-[12px] bg-media bg-clip-content p-px"
+      className="pointer-events-none fixed z-40 overflow-hidden rounded-[12px] bg-clip-content p-px"
       style={{
-        left: from.left,
-        top: from.top,
-        width: from.width,
-        height: from.height,
+        left: origin.rect.left,
+        top: origin.rect.top,
+        width: origin.rect.width,
+        height: origin.rect.height,
       }}
     >
-      <img
-        src={fromImg}
-        alt=""
-        className="absolute inset-0 h-full w-full object-cover select-none"
-      />
-      <img
-        ref={toImgRef}
-        alt=""
-        className="absolute inset-0 h-full w-full object-cover select-none"
-        style={{ opacity: 0 }}
-      />
+      <div ref={outRef} className="absolute inset-0" />
+      <div ref={inRef} className="absolute inset-y-0 right-0 w-full" style={{ opacity: 0 }} />
     </div>
   )
 }
@@ -1575,8 +1694,8 @@ export default function App() {
   const [stage, setStage] = useState<Stage>("idle")
   const [flight, setFlight] = useState<{
     kind: FlightKind
-    from: DOMRect
-    fromImg: string
+    project: ProjectId
+    origin: FlightOrigin
     key: number
   } | null>(null)
   const [projectTextIn, setProjectTextIn] = useState(false)
@@ -1647,7 +1766,7 @@ export default function App() {
       setOverlayVisible(true)
       setProjectTextIn(false)
       setStage("opening")
-      setFlight({ kind: "open", ...originToFlight(origin) })
+      setFlight({ kind: "open", project: id, origin, key: Date.now() })
       window.clearTimeout(timerRef.current)
       timerRef.current = window.setTimeout(
         () => setProjectTextIn(true),
@@ -1659,10 +1778,10 @@ export default function App() {
 
   function closeProject(origin?: FlightOrigin) {
     if (stage === "opening" || stage === "closing") return
-    if (origin && canFly) {
+    if (origin && canFly && renderedOverlay) {
       setHomeChromeIn(false)
       setStage("closing")
-      setFlight({ kind: "close", ...originToFlight(origin) })
+      setFlight({ kind: "close", project: renderedOverlay, origin, key: Date.now() })
       window.clearTimeout(timerRef.current)
       timerRef.current = window.setTimeout(
         () => setHomeChromeIn(true),
@@ -1671,10 +1790,6 @@ export default function App() {
       return // the route changes once the card has landed
     }
     navigate("/")
-  }
-
-  function originToFlight(origin: FlightOrigin) {
-    return { from: origin.rect, fromImg: origin.img, key: Date.now() }
   }
 
   function handleFlightDone(kind: FlightKind) {
@@ -1737,6 +1852,7 @@ export default function App() {
           }
         >
           <ProjectPage
+            key={renderedOverlay}
             id={renderedOverlay}
             onClose={closeProject}
             backdropVisible={stage === "idle" || stage === "open"}
@@ -1770,8 +1886,8 @@ export default function App() {
         <Flight
           key={flight.key}
           kind={flight.kind}
-          from={flight.from}
-          fromImg={flight.fromImg}
+          project={flight.project}
+          origin={flight.origin}
           onDone={() => handleFlightDone(flight.kind)}
         />
       )}

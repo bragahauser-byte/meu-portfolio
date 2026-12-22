@@ -3,14 +3,15 @@ import type { CSSProperties, RefObject } from "react"
 import type { Category, Favorite } from "./data"
 import { cases, SPINE_U0, SPINE_U1 } from "./games/platforms"
 import { t } from "../i18n"
+import { peekX } from "./peek"
 
 // ── Looping 3D carousel (Albums, Screen, Books; Games without WebGL) ────────
 // Pure CSS 3D, laid out and animated exactly like the WebGL games stage so
 // the four Favorites pages feel like one piece:
 //  · the item in front stands with its left edge on the Experience column
 //    (`anchor`), centred in the band between the header and the credits;
-//  · its neighbours peek in from the screen edges, turned towards it, pushed
-//    back, faded and out of focus;
+//  · its neighbours peek in from the screen edges (./peek), turned towards it
+//    and pushed back, with their own look untouched;
 //  · one wheel gesture / arrow key / swipe / click on a neighbour moves one
 //    item, eased over 0.85 s (cubic in-out), and the line never ends;
 //  · at rest everything floats: a slow bob and sway, out of phase per item.
@@ -19,14 +20,11 @@ import { t } from "../i18n"
 
 const FOV = 24
 const STEP_S = 0.85
+const TURN = 25.8 // degrees a neighbour turns towards the one in front
 const BOOK_RATIO = 670 / 966
 const CASE_RATIO = 135 / 190
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
-const smooth = (e0: number, e1: number, x: number) => {
-  const t = clamp((x - e0) / (e1 - e0), 0, 1)
-  return t * t * (3 - 2 * t)
-}
 const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
 // Per kind: the object's size from the front height H (px), its on-screen
@@ -34,14 +32,15 @@ const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2,
 type Kind = {
   unit: (H: number) => number // the size each object component expects
   width: (u: number) => number // on-screen width of the front item
+  box: (item: Favorite, u: number) => { w: number; d: number } // width and depth of one object
   pose: (a: number) => { rx: number; ry: number; rz: number } // degrees; a = 1 in front
 }
 const kinds: Record<Category, Kind> = {
   // sleeve square; the record slides out to the right when in front
-  albums: { unit: (H) => H * 0.86, width: (u) => u, pose: () => ({ rx: 0, ry: 0, rz: 0 }) },
+  albums: { unit: (H) => H * 0.86, width: (u) => u, box: (_, u) => ({ w: u, d: Math.max(4, u * 0.014) }), pose: () => ({ rx: 0, ry: 0, rz: 0 }) },
   // disc tilted back a little, like held up to the light
-  books: { unit: (H) => H, width: (u) => u * BOOK_RATIO, pose: () => ({ rx: 2, ry: 0, rz: 0 }) },
-  games: { unit: (H) => H, width: (u) => u * CASE_RATIO, pose: () => ({ rx: 2, ry: 0, rz: 0 }) },
+  books: { unit: (H) => H, width: (u) => u * BOOK_RATIO, box: (it, u) => (it.book ? { w: (u * it.book.w) / 300, d: (u * it.book.d) / 300 } : { w: u * BOOK_RATIO, d: u * 0.1 }), pose: () => ({ rx: 2, ry: 0, rz: 0 }) },
+  games: { unit: (H) => H, width: (u) => u * CASE_RATIO, box: (it, u) => ({ w: (cases[it.game!.platform].w * u) / 190, d: (cases[it.game!.platform].d * u) / 190 }), pose: () => ({ rx: 2, ry: 0, rz: 0 }) },
 }
 
 function useStageSize(ref: RefObject<HTMLDivElement | null>) {
@@ -102,8 +101,8 @@ export default function Carousel3D({
   const itemRefs = useRef<(HTMLDivElement | null)[]>([])
   const cb = useRef({ onActiveChange, onActivate })
   cb.current = { onActiveChange, onActivate }
-  const geo = useRef({ anchor, w, H, vw: vp.w, midY, persp })
-  geo.current = { anchor, w, H, vw: vp.w, midY, persp }
+  const geo = useRef({ anchor, u, w, H, vw: vp.w, midY, persp })
+  geo.current = { anchor, u, w, H, vw: vp.w, midY, persp }
 
   const state = useRef({ pos: 0, from: 0, to: 0, t: 1, active: -1, time: 0 })
   const [active, setActive] = useState(0)
@@ -123,10 +122,7 @@ export default function Carousel3D({
         s.pos = s.from + (s.to - s.from) * inOut(s.t)
       }
       const g = geo.current
-      const peek = g.w * 0.18 // a sliver, like the WebGL stage (about a seventh of each neighbour shows)
       const front = g.anchor + g.w / 2 - g.vw / 2
-      const right = g.vw / 2 - peek + g.w / 2
-      const left = g.anchor > g.w * 0.55 ? -g.vw / 2 + peek - g.w / 2 : -g.vw / 2 - g.w * 0.9
       const far = g.w * 1.6
       const still = reducedMotion ? 0 : 1
       for (let i = 0; i < n; i++) {
@@ -140,6 +136,8 @@ export default function Carousel3D({
           continue
         }
         el.style.visibility = "visible"
+        const right = peekX({ ...K.box(items[i], g.u), z: -g.H * 0.63, turn: (-TURN * Math.PI) / 180, dist: g.persp, edge: g.vw / 2 })
+        const left = g.anchor > g.w * 0.55 ? -right : -g.vw / 2 - g.w * 0.9
         const x =
           k >= 0
             ? k <= 1
@@ -157,15 +155,11 @@ export default function Carousel3D({
         const bob = Math.sin(s.time * 0.9 + i * 1.3) * g.H * 0.017 * still
         const swayX = Math.sin(s.time * 0.7 + i) * 2.6 * still
         const swayZ = Math.sin(s.time * 0.5 + i * 0.7) * 1.3 * still
-        const ry = -clamp(k, -1.5, 1.5) * 25.8
+        const ry = -clamp(k, -1.5, 1.5) * TURN
         el.style.transform =
           `translate3d(${(x * depth).toFixed(2)}px, ${(g.midY * depth + bob).toFixed(2)}px, ${z.toFixed(2)}px) ` +
           `rotateY(${(ry + p.ry).toFixed(2)}deg) rotateX(${(p.rx + swayX).toFixed(2)}deg) rotateZ(${(p.rz + swayZ).toFixed(2)}deg)`
-        const blur = smooth(0.08, 0.92, Math.min(1, ak))
-        el.style.setProperty("--o", (1 - 0.5 * blur).toFixed(3))
         el.style.setProperty("--a", a.toFixed(3))
-        el.style.setProperty("--blur", `${(blur * g.H * 0.022).toFixed(2)}px`)
-        el.dataset.far = String(blur > 0.01)
         el.dataset.hover = String(ak > 0.5 && ak < 1.5 ? s.t >= 1 : kind === "albums")
         el.style.zIndex = String(10 - Math.round(ak * 3))
       }
@@ -178,7 +172,7 @@ export default function Carousel3D({
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [K, n, kind, reducedMotion])
+  }, [K, n, items, kind, reducedMotion])
 
   // ── input: one item per gesture ──
   useEffect(() => {
