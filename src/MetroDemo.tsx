@@ -1,9 +1,10 @@
 // São Paulo Metro walkthroughs, animated in code from the app's own 393×852
 // screens (exported at 3x from the Figma file, flattened on white):
-//   ticket — Home → tap Viajar → 01.1 Ticket QR Code → validation → 01.2
+//   ticket — Home → tap Bilhete → 01.1 Ticket QR Code → validation → 01.2
 //            Access approved → Home, where the balance rolls from R$ 209,24
 //            to R$ 203,84 (one R$ 5,40 fare). 17 s loop.
-//   map    — Home → tap search → 04.1 Map → tap × → Home. 11 s loop.
+//   routes — Home → tap Rotas (the trip planner's own entry, where Transferir
+//            saldo used to be) → 04.3 Planejar viagem → tap ← → Home. 11 s loop.
 // The pointer is the portfolio's own cursor (src/cursor.tsx): an arrow at
 // rest that becomes a dot over what can be tapped, with a short press and a
 // faint ring on click. Screens fade through white instead of cross-fading
@@ -12,20 +13,20 @@
 // white in the design, so a band can rise without showing a seam.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import imgHome from "@/imports/Metro/demo/home.webp" // balance erased: it lives in the windows below
-import imgHomeViajar from "@/imports/Metro/demo/home-viajar.webp"
+import imgHomeBilhete from "@/imports/Metro/demo/home-bilhete.webp"
 import imgSaldo209 from "@/imports/Metro/demo/saldo-209.webp"
 import imgSaldo203 from "@/imports/Metro/demo/saldo-203.webp"
 import imgOlho209 from "@/imports/Metro/demo/olho-209.webp"
 import imgOlho203 from "@/imports/Metro/demo/olho-203.webp"
 import imgBilhete from "@/imports/Metro/demo/bilhete.webp"
 import imgAprovado from "@/imports/Metro/demo/aprovado.webp"
-import imgMapa from "@/imports/Metro/demo/mapa.webp"
+import imgRotas from "@/imports/Metro/demo/rotas.webp"
 import imgValido41 from "@/imports/Metro/demo/valido-41.webp"
 import imgValido40 from "@/imports/Metro/demo/valido-40.webp"
 import imgValido39 from "@/imports/Metro/demo/valido-39.webp"
 import imgValido38 from "@/imports/Metro/demo/valido-38.webp"
 
-export type DemoKind = "ticket" | "map"
+export type DemoKind = "ticket" | "routes"
 
 const W = 393
 const H = 852
@@ -168,7 +169,7 @@ function click(hover: number, press: number, leave: number, loop: number): Click
     ],
   }
 }
-// two clicks in one loop (map: search, then ×)
+// two clicks in one loop (routes: Rotas, then ←)
 function clicks(a: Clicks, b: Clicks, split: number): Clicks {
   const join = (p: F[], q: F[]) => [...p.filter((k) => k.t < split), ...q.filter((k) => k.t >= split)]
   return { arrow: join(a.arrow, b.arrow), dot: join(a.dot, b.dot), ring: join(a.ring, b.ring) }
@@ -238,10 +239,10 @@ const ticket: Demo = (() => {
   const cleared = (t: number, rise: number): F[] => [f(t, 1, 0, 1, FADE), f(t + 240, 0, 0), f(t + 240, 0, rise), f(L, 0, rise)]
   const nodes: N[] = [
     ...home(homeF, digits, eye),
-    // Viajar becomes the active tab
+    // Bilhete becomes the active tab
     {
       style: band(700, H),
-      img: imgHomeViajar,
+      img: imgHomeBilhete,
       frames: [f(0, 0), f(2230, 0, 0, 1, STD), f(2420, 1), f(2480, 1, 0, 1, FADE), f(2700, 0), f(L, 0)],
     },
     // 01.1 Ticket QR Code
@@ -301,7 +302,7 @@ const ticket: Demo = (() => {
     },
     { style: band(420, 490), img: imgAprovado, frames: [f(0, 0, 6), f(8060, 0, 6, 1, OUT), f(8660, 1, 0), ...cleared(LEAVE, 6)] },
     { style: band(760, H), img: imgAprovado, frames: [f(0, 0), f(8260, 0, 0, 1, OUT), f(8820, 1), ...cleared(LEAVE, 0)] },
-    // the pointer comes in, goes to Viajar and taps; then the phone is held
+    // the pointer comes in, goes to Bilhete and taps; then the phone is held
     // to the reader and the pointer steps away
     cursor({
       x: [[0, 296], [1000, 296, MX], [1900, 197], [2700, 197, OUT], [3000, 206], [3000, 296], [L, 296]],
@@ -314,11 +315,11 @@ const ticket: Demo = (() => {
   return { loop: L, rest: 700, nodes, tick: [7900, 8360, LEAVE + 240] }
 })()
 
-// ── map ──────────────────────────────────────────────────────────────────────
-const map: Demo = (() => {
+// ── routes ───────────────────────────────────────────────────────────────────
+const routes: Demo = (() => {
   const L = 11000
-  const OPEN = 2240 // Home clears, the map grows out of the search button
-  const CLOSE = 6560 // the map settles back into the × (same spot)
+  const OPEN = 2240 // Home clears, 04.3 grows out of the Rotas block
+  const CLOSE = 6560 // 04.3 settles back as ← is tapped
   const homeF = (d: number, rise: number, u = H): F[] => [
     f(0, 1, 0, 1, undefined, u),
     f(OPEN, 1, 0, 1, FADE, u),
@@ -331,14 +332,15 @@ const map: Demo = (() => {
   const nodes: N[] = [
     ...home(homeF, [still(imgSaldo209)], [still(imgOlho209)]),
     {
-      style: { ...fill, transformOrigin: `${(359 / W) * 100}% ${(92 / H) * 100}%` },
-      img: imgMapa,
+      // grows from the Rotas block's centre on Home (196.5, 337)
+      style: { ...fill, transformOrigin: `${(196.5 / W) * 100}% ${(337 / H) * 100}%` },
+      img: imgRotas,
       frames: [f(0, 0, 0, 0.985), f(OPEN + 120, 0, 0, 0.985, OUT), f(OPEN + 820, 1, 0, 1), f(CLOSE, 1, 0, 1, FADE), f(CLOSE + 260, 0, 0, 0.985), f(L, 0, 0, 0.985)],
     },
-    // the pointer taps search, looks around the map, then taps ×
+    // the pointer taps Rotas, reads the origin and the empty destination, then taps ←
     cursor({
-      x: [[0, 214], [980, 214, MX], [1880, 363], [3450, 363, MX], [4400, 206], [5300, 206, MX], [6180, 355], [7000, 355, OUT], [7700, 372], [7700, 214], [L, 214]],
-      y: [[0, 330], [980, 330, MY], [1880, 98], [3450, 98, MY], [4400, 432], [5300, 432, MY], [6180, 86], [7000, 86, OUT], [7700, 128], [7700, 330], [L, 330]],
+      x: [[0, 236], [980, 236, MX], [1880, 197], [3450, 197, MX], [4400, 150], [5300, 150, MX], [6180, 28], [7000, 28, OUT], [7700, 44], [7700, 236], [L, 236]],
+      y: [[0, 560], [980, 560, MY], [1880, 337], [3450, 337, MY], [4400, 309], [5300, 309, MY], [6180, 86], [7000, 86, OUT], [7700, 128], [7700, 560], [L, 560]],
       show: [at(0, { opacity: 0 }), at(760, { opacity: 0 }, OUT), at(1020, { opacity: 1 }), at(7250, { opacity: 1 }, FADE), at(7650, { opacity: 0 }), at(L, { opacity: 0 })],
       ...clicks(click(1800, 2050, 3450, L), click(6100, 6400, 7050, L), 5000),
     }),
@@ -346,7 +348,7 @@ const map: Demo = (() => {
   return { loop: L, rest: 0, nodes }
 })()
 
-const demos: Record<DemoKind, Demo> = { ticket, map }
+const demos: Record<DemoKind, Demo> = { ticket, routes }
 
 // ── player ───────────────────────────────────────────────────────────────────
 function toKeyframes(frames: F[], loop: number): Keyframe[] {

@@ -23,6 +23,8 @@ import imgPedroC1 from "@/imports/PedroBraga/card-1.webp"
 import imgMaluC1 from "@/imports/MaluRoque/card-1.webp"
 import vidMaluWebm from "@/imports/MaluRoque/navegacao.webm"
 import vidMaluMp4 from "@/imports/MaluRoque/navegacao.mp4"
+import vidMetroWebm from "@/imports/Metro/mapa.webm"
+import vidMetroMp4 from "@/imports/Metro/mapa.mp4"
 
 // ── Playstation detail ────────────────────────────────────────────────────────
 import imgPS1 from "@/imports/Playstation/01.webp"
@@ -313,8 +315,8 @@ const projects: Record<ProjectId, {
     // Two acts, ticket and top-up first, then the map, alternating scale and
     // background (one phone, three, a component up close), as Paravela does.
     images: [imgMt1, imgMt2, imgMt3, imgMt4, imgMt5, imgMt6, imgMt7, imgMt8],
-    // 02 · ticket and 05 · map: enlarged phones bleeding off the bottom
-    positions: { 1: "top", 4: "top" },
+    // 02 · ticket: enlarged phone bleeding off the bottom
+    positions: { 1: "top" },
     videos: {
       // 01 · overview: the phone screen, 393×852 at 720,377 on the 1834×1606 slide
       0: {
@@ -322,12 +324,24 @@ const projects: Record<ProjectId, {
         frame: 1834 / 1606,
         rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
       },
-      // 04 · Home → map → Home, the phone at the same spot
+      // 04 · Home → Rotas (Planejar viagem) → Home, the phone at the same spot
       3: {
         ...metroVideo,
-        demo: "map",
+        demo: "routes",
         frame: 1834 / 1606,
         rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
+      },
+      // 05 · a real recording of the live map on a phone (393×852 at 3x,
+      // encoded at 786×1704): pinch and drag, search Luz, Esquemático |
+      // Geográfico, Rotas to Tatuapé. The phone: 550×1193 at 642,207.
+      4: {
+        src: vidMetroMp4,
+        webm: vidMetroWebm,
+        frame: 1834 / 1606,
+        rect: [(642 / 1834) * 100, (207 / 1606) * 100, (550 / 1834) * 100, (1193 / 1606) * 100],
+        crop: [0, 0, 786, 1704],
+        size: [786, 1704],
+        radius: 45 / 550,
       },
     },
   },
