@@ -334,16 +334,18 @@ const projects: Record<ProjectId, {
       // 05 · a real recording of the live map on a phone (393×852 at 3x,
       // encoded at 786×1704), with the same cursor as the demos (MetroDemo):
       // zoom and drag, search Luz, Esquemático | Geográfico, Rotas até aqui,
-      // the route in Esquemático. The phone:
-      // 550×1193 at 642,207.
+      // the route in Esquemático (the footer note is left out of the recording;
+      // the map attribution stays, in one line). The phone is the same as on
+      // every phone video (393×852 at 720,377, 32 corners), with a thin frame,
+      // on the app's own geographic map, slightly darkened (05.png).
       4: {
         src: vidMetroMp4,
         webm: vidMetroWebm,
         frame: 1834 / 1606,
-        rect: [(642 / 1834) * 100, (207 / 1606) * 100, (550 / 1834) * 100, (1193 / 1606) * 100],
+        rect: [(720 / 1834) * 100, (377 / 1606) * 100, (393 / 1834) * 100, (852 / 1606) * 100],
         crop: [0, 0, 786, 1704],
         size: [786, 1704],
-        radius: 45 / 550,
+        radius: 32 / 393,
       },
     },
   },
